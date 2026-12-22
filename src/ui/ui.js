@@ -6,7 +6,7 @@ import { TECHS, TECH_IDS, BRANCHES, EXCL_NAMES } from '../data/techs.js';
 import { STAGES, TRAITS, ENDINGS, DISCOVERIES, BARKS } from '../data/world.js';
 import { N, NODE, NODE_NAMES, NODE_GOOD, idx, T, BIOMES } from '../sim/map.js';
 import { K, SEASONS } from '../sim/tuning.js';
-import { techAvailable, unlocked, recipesFor, pop, housing, sum, season, phase, tidePeak, DISC, FUELS } from '../sim/core.js';
+import { techAvailable, queueable, unlocked, recipesFor, pop, housing, sum, season, phase, tidePeak, DISC, FUELS } from '../sim/core.js';
 import { CRISES } from '../sim/director.js';
 import { demands, gatherRate } from '../sim/jobs.js';
 import { palette } from '../render/models.js';
@@ -488,7 +488,7 @@ export class UI {
     this.nodes = {};
     for (const id of TECH_IDS) {
       const t = TECHS[id];
-      const n = el('button', { class: 'node', style: `left:${pos[id][0]}px;top:${pos[id][1]}px`, onclick: (e) => this.pickTech(id, e.shiftKey), onpointerenter: () => this.techInfo(id) });
+      const n = el('button', { class: 'node', style: `left:${pos[id][0]}px;top:${pos[id][1]}px`, onclick: () => this.pickTech(id), onpointerenter: () => this.techInfo(id) });
       n.style.position = 'absolute';
       this.nodes[id] = n; canvas.append(n);
     }
@@ -517,7 +517,8 @@ export class UI {
       const state = S.tech[id] ? 'done' : excl ? 'excl' : S.research === id ? 'cur' : techAvailable(S, id) ? 'avail' : this.known(id) ? 'locked' : 'unknown';
       const q = S.rqueue.indexOf(id);
       n.className = 'node ' + state + (t.capstone ? ' capstone' : '') + (q >= 0 ? ' queued' : '');
-      n.textContent = state === 'unknown' ? '? ? ?' : (t.excl ? '⑂ ' : t.capstone ? '★ ' : '') + t.name + (q >= 0 ? ' (' + (q + 1) + ')' : '') + (S.research === id ? ' ' + Math.round((S.rprog[id] || 0) * 100) + '%' : '');
+      n.textContent = state === 'unknown' ? '? ? ?' : (t.excl ? '⑂ ' : t.capstone ? '★ ' : '') + t.name + (S.research === id ? ' ' + Math.round((S.rprog[id] || 0) * 100) + '%' : '');
+      if (S.research === id || q >= 0) n.append(el('span', { class: 'qn' }, String(S.research === id ? 1 : q + 2)));
     }
     this.techHead.textContent = Object.keys(S.tech).length + ' of ' + TECH_IDS.length + ' learned';
     if (this.techSel) this.techInfo(this.techSel);
@@ -542,14 +543,21 @@ export class UI {
       const missing = t.req.filter(r => !S.tech[r]);
       if (missing.length) P.append(el('p', {}, 'First: ' + missing.map(r => TECHS[r].name).join(', ')));
       if (t.anyCap) P.append(el('p', {}, 'And the knowledge of any two capstones (★).'));
-      P.append(el('div', { class: 'row' }, el('button', { disabled: !techAvailable(S, id), onclick: (e) => this.pickTech(id, e.shiftKey) }, S.research === id ? 'Studying' : 'Study this'), el('button', { disabled: !techAvailable(S, id), onclick: () => this.pickTech(id, true) }, 'Queue')));
+      const planned = S.research === id || S.rqueue.includes(id);
+      P.append(el('div', { class: 'row' },
+        S.research === id ? el('button', { disabled: true }, 'Studying') : S.rqueue.includes(id) ? el('button', { onclick: () => this.pickTech(id) }, 'Remove from queue') : el('button', { disabled: !queueable(S, id), onclick: () => this.pickTech(id) }, S.research ? 'Add to queue' : 'Study this'),
+        S.research && S.research !== id ? el('button', { disabled: !techAvailable(S, id), onclick: () => this.pickTech(id, true) }, 'Study now') : null));
+      if (!planned) P.append(el('p', {}, 'Numbers on the tree show the order of study.'));
     } else P.append(el('p', {}, '✓ Learned'));
   }
-  pickTech(id, queue) {
-    const t = TECHS[id];
-    if (!techAvailable(this.S, id)) { this.app.audio.play('deny'); this.techInfo(id); return; }
+  // a click queues (or unqueues); only "Study now" interrupts
+  pickTech(id, now) {
+    const S = this.S, t = TECHS[id];
+    if (!now && S.rqueue.includes(id)) { this.cmd({ type: 'unqueue', tech: id }); this.refreshTech(); return; }
+    if (S.research === id) { this.techInfo(id); return; }
+    if (!(now ? techAvailable(S, id) : queueable(S, id))) { this.app.audio.play('deny'); this.techInfo(id); return; }
     if (t.excl && !this.shown['excl' + id]) { this.shown['excl' + id] = true; this.techInfo(id); this.hintBox.classList.add('hidden'); this.app.audio.play('forecast'); this.techSide.append(el('p', { class: 'short' }, 'This choice cannot be undone. Click again to commit.')); this.techSide.dataset.sig = 'confirm'; this.techSel = null; return; }
-    this.cmd({ type: 'research', tech: id, queue });
+    this.cmd({ type: 'research', tech: id, queue: !now, keep: now });
     this.refreshTech();
   }
 

@@ -8,7 +8,7 @@ A single-player, browser-based strategy game about gathering, logistics and a la
 
 Open `dist/gloamtide.html` in a current desktop browser with WebGL2. It is one self-contained file: no install, account, server or network needed.
 
-Left click to choose or gather, drag to select, right click to send, right or middle drag to move the view, wheel to zoom. Space pauses. Esc opens the menu. Keys can be remapped in Settings.
+Left click to choose or gather, drag to select, right click to send, WASD or right drag to move the view, Q/E or middle drag to turn it (Alt + drag on a trackpad), wheel to zoom. Space pauses. Esc opens the menu. Keys can be remapped in Settings.
 
 ## Develop
 

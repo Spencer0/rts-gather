@@ -152,6 +152,24 @@ function clearOutput(S, w, b) {
   }
   return false;
 }
+// The other direction: a posted Wick who has run out of ingredients goes and gets them.
+function lacking(S, b) {
+  const out = [];
+  const short = (g, need, have) => { if (have + (b.inc[g] || 0) < need - 1e-6) out.push([g, need - have - (b.inc[g] || 0)]); };
+  if (b.b === 'study') { const t = S.research && S.x.techs[S.research]; if (t) for (const g in t.cost) short(g, Math.ceil(t.cost[g] * K.researchCost), S.rstore[S.research]?.[g] || 0); }
+  else if (b.b === 'dawnwell') { const s = STAGES[S.dawn.stage]; if (s) for (const g in s.cost) short(g, Math.ceil(s.cost[g] * K.stageCost), S.dawn.have[g] || 0); }
+  else if (b.def.kind === 'work' && !b.busy) { const inp = workshopInputs(S, b); for (const g in inp || {}) if ((b.in[g] || 0) + (b.inc[g] || 0) < inp[g] - 1e-6) out.push([g, inp[g] * 4 - (b.in[g] || 0) - (b.inc[g] || 0)]); }
+  return out;
+}
+function fetchInput(S, w, b) {
+  for (const [g, need] of lacking(S, b)) {
+    const src = findSource(S, b, g);
+    if (!src || (S.x.level > 0.4 && !w.auto && (!litB(S, b) || !litB(S, src)))) continue;
+    startHaul(S, w, src, b, g, Math.min(need, carryCap(S, w), avail(src, g)));
+    return true;
+  }
+  return false;
+}
 export function abortTask(S, w) {
   const t = w.task;
   if (t && t.k === 'haul') {
@@ -442,7 +460,6 @@ function study(S, w, b, dt) {
   if (S.rprog[id] >= 1) {
     delete S.rprog[id]; delete S.rstore[id];
     grantTech(S, id);
-    while (!S.research && S.rqueue.length) { const q = S.rqueue.shift(); if (!S.tech[q] && S.x.techs[q].req.every(r => S.tech[r])) S.research = q; }
   }
 }
 function rite(S, w, b, dt) {
@@ -531,8 +548,8 @@ export function updateWick(S, w, dt, idle) {
   if (job) {
     if (job.drowned && !(S.tech.gloamFarming && job.b === 'capcellar')) { w.st = 'Cannot work: ' + job.def.name + ' is drowned'; walkB(S, w, S.buildings[0], dt); w.task = null; return; }
     if (job.paused || !job.done || job.damage > 0.25) { w.st = 'Waiting at a stopped ' + job.def.name; walkB(S, w, job, dt); return; }
-    const emptying = w.task?.k === 'haul' || (isFull(job) && !w.carry && clearOutput(S, w, job));
-    if (!emptying) {
+    const errand = w.task?.k === 'haul' || (!w.carry && ((isFull(job) && clearOutput(S, w, job)) || fetchInput(S, w, job)));
+    if (!errand) {
       if (job.def.kind === 'gather') doGather(S, w, job, dt); else doWork(S, w, job, dt);
       if (isFull(job) && !Object.keys(job.inv).some(g => avail(job, g) >= 1 && findStore(S, job, g))) {
         const g = Object.keys(job.inv).sort((x, y) => job.inv[y] - job.inv[x])[0];
@@ -542,7 +559,7 @@ export function updateWick(S, w, dt, idle) {
     }
     t = w.task;
   }
-  // hauling (free hands, or a posted Wick emptying their own building) and building
+  // hauling (free hands, or a posted Wick on an errand for their own building) and building
   if (t && t.k === 'haul') {
     const src = S.x.byId.get(t.from), to = S.x.byId.get(t.to);
     if (!to || (t.stage === 0 && !src)) { abortTask(S, w); w.carry = null; return; }

@@ -167,6 +167,18 @@ export function reveal(S, cx, cy, r) {
 }
 
 // ---------------------------------------------------------------- availability
+// would this lesson be open once everything in `planned` has been learned?
+function ready(S, id, planned) {
+  const t = TECHS[id], has = (k) => S.tech[k] || planned.includes(k);
+  if (t.anyCap && new Set([...Object.keys(S.tech), ...planned].filter(k => TECHS[k]?.capstone)).size < t.anyCap) return false;
+  return t.req.every(has);
+}
+export function queueable(S, id) {
+  const t = TECHS[id], planned = [S.research, ...S.rqueue].filter(Boolean);
+  if (!t || S.tech[id] || planned.includes(id)) return false;
+  if (t.excl && (S.excl[t.excl] || planned.some(k => TECHS[k].excl === t.excl))) return false;
+  return ready(S, id, planned);
+}
 export function techAvailable(S, id) {
   const t = TECHS[id];
   if (!t || S.tech[id]) return false;
@@ -190,6 +202,7 @@ export function grantTech(S, id, how) {
   if (S.research === id) S.research = null;
   S.rqueue = S.rqueue.filter(q => q !== id && !(TECHS[q].excl && TECHS[q].excl === t.excl));
   if (S.research && TECHS[S.research].excl && TECHS[S.research].excl === t.excl) S.research = null;
+  while (!S.research && S.rqueue.length) { const q = S.rqueue.shift(); if (techAvailable(S, q)) S.research = q; }
   log(S, 'tech', (how || 'Learned') + ': ' + t.name, 1);
   S.x.lightDirty = true; S.x.netDirty = true; S.x.paths.invalidate();
   return true;
@@ -258,11 +271,23 @@ export function command(S, c) {
     case 'recipe': if (!b || !recipesFor(S, b).some(r => r.id === c.r)) return no('Unknown recipe'); if (b.recipe !== c.r) { b.recipe = c.r; b.auto = false; } return { ok: true };
     case 'keep': if (!b || !S.tech.standingOrders) return no('Needs Standing Orders'); b.keep = Math.max(0, c.n | 0); return { ok: true };
     case 'auto': if (!b || !S.tech.standingOrders) return no('Needs Standing Orders'); b.auto = !b.auto; return { ok: true };
+    case 'unqueue': {
+      const kept = [];
+      for (const q of S.rqueue) if (q !== c.tech && ready(S, q, [S.research, ...kept])) kept.push(q);
+      S.rqueue = kept; return { ok: true };
+    }
     case 'research': {
       const t = TECHS[c.tech];
       if (!t) return no('Unknown');
+      if (c.queue) {
+        if (!queueable(S, c.tech)) return no('Not yet');
+        if (!S.research) S.research = c.tech; else S.rqueue.push(c.tech);
+        return { ok: true };
+      }
       if (!techAvailable(S, c.tech)) return no(t.excl && S.excl[t.excl] ? 'You chose another path' : 'Not yet');
-      if (c.queue && S.research) { if (!S.rqueue.includes(c.tech)) S.rqueue.push(c.tech); return { ok: true }; }
+      // keep: the lesson being set aside goes to the front of the queue
+      if (c.keep && S.research && S.research !== c.tech) S.rqueue.unshift(S.research);
+      S.rqueue = S.rqueue.filter(q => q !== c.tech);
       S.research = c.tech; return { ok: true };
     }
     case 'gather': {

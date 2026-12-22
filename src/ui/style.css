@@ -85,6 +85,7 @@ a.link { color:#7a2a8a; cursor:pointer; text-decoration:underline; }
 #tech svg path.lit { opacity:1; stroke-width:4; }
 .node { position:absolute; width:148px; height:46px; font-size:12px; line-height:1.1; padding:3px 7px; display:flex; align-items:center; justify-content:center; text-align:center; border-radius:10px; }
 .node.done { background:linear-gradient(#cfeec0,#96cc80); } .node.avail { box-shadow:0 0 14px 3px #ffd77a, 0 3px 0 var(--ink); } .node.cur { background:linear-gradient(#ffd77a,#ffb238); } .node.locked { filter:brightness(.62) saturate(.5); } .node.unknown { background:#3a2f55; color:#8f82b0; filter:none; } .node.excl { background:#6a5560; text-decoration:line-through; opacity:.6; } .node.queued { outline:3px dashed #ffd77a; } .node.found { border-style:dotted; }
+.node .qn { position:absolute; top:-11px; right:-9px; min-width:24px; height:24px; border-radius:12px; background:var(--ink); color:#ffd77a; font:bold 14px/24px system-ui, sans-serif; text-align:center; z-index:2; }
 .node.capstone { border-width:4px; border-radius:22px; }
 .lane { position:absolute; left:0; font-size:1.3em; padding:4px 14px; opacity:.9; }
 #techinfo { position:absolute; right:14px; bottom:14px; width:330px; padding:14px; color:var(--ink); }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newGame, deserialize, serialize, step, command, K } from '../src/sim/sim.js';
 import { makeBot } from '../bots/bot.js';
-import { addBuilding, totals } from '../src/sim/core.js';
+import { addBuilding, totals, queueable } from '../src/sim/core.js';
+import { TECHS } from '../src/data/techs.js';
 
 const run = (S, seconds, bot, each) => { for (let i = 0; i < seconds / K.dt && !S.lost && !S.won; i++) { step(S); if (bot && i % 5 === 0) bot(); each?.(S, i); } return S; };
 const played = (seed, seconds, profile = 'competent') => { const S = newGame(seed); run(S, seconds, makeBot(S, profile, seed)); return S; };
@@ -102,4 +103,29 @@ test('a posted wick empties their own full hut when nobody is free', () => {
   const before = h.inv.timber || 0;
   for (let i = 0; i < 300; i++) step(S);
   assert.ok((h.inv.timber || 0) > before, 'timber reached the Hearth');
+});
+
+test('queuing a lesson never interrupts the current one, and unqueuing drops what depends on it', () => {
+  const S = newGame(4);
+  const open = Object.keys(TECHS).filter(id => queueable(S, id));
+  const [a, b] = open.filter(id => !TECHS[id].excl);
+  command(S, { type: 'research', tech: a, queue: true });
+  command(S, { type: 'research', tech: b, queue: true });
+  const next = Object.keys(TECHS).find(id => TECHS[id].req.includes(b) && queueable(S, id) && !TECHS[id].excl);
+  command(S, { type: 'research', tech: next, queue: true });
+  assert.equal(S.research, a);
+  assert.deepEqual(S.rqueue, [b, next]);
+  command(S, { type: 'unqueue', tech: b });
+  assert.deepEqual(S.rqueue, []);
+});
+
+test('a posted wick fetches ingredients when nobody is free', () => {
+  const S = newGame(3);
+  const h = S.buildings[0];
+  const shop = addBuilding(S, 'chandlery', h.x + 5, h.y, true);
+  S.wicks.length = 1;
+  command(S, { type: 'assign', wick: S.wicks[0].id, id: shop.id });
+  h.inv.berry = 30;
+  for (let i = 0; i < 600; i++) step(S);
+  assert.ok((totals(S).wax || 0) > 0 || (shop.inv.wax || 0) > 0, 'wax was made');
 });
