@@ -111,13 +111,13 @@ T('tinkers', "The Tinkers' Creed", 'gear', 3, ['springs'], { gear: 16, spring: 8
 T('orrery', 'Great Orrery', 'gear', 5, ['springs', 'copperTools'], { gear: 36, spring: 16, ink: 16 }, 'CAPSTONE: one engine drives the whole valley.', { capstone: true });
 // ---------------- SKY
 T('weathervane', 'Weathervanes', 'sky', 1, [], { plank: 8, timber: 10 }, 'Forecast reaches further and lies less.');
-T('wayfinding', 'Wayfinding', 'sky', 1, [], { plank: 10, preserve: 4 }, 'Scouts walk faster and see wider.');
+T('wayfinding', 'Wayfinding', 'sky', 1, [], { plank: 10, reed: 8 }, 'Scouts walk faster and see wider.');
 T('papermaking', 'Papermaking', 'sky', 1, [], { plank: 16, reed: 14 }, 'Paper Mill.');
 T('inkmaking', 'Inkmaking', 'sky', 2, ['papermaking', 'charring'], { paper: 8, charcoal: 8 }, 'Inkworks.');
 T('kites', 'Signal Kites', 'sky', 2, ['weaving'], { cloth: 6, rope: 8 }, 'Kite Post lifts the shroud.');
 T('bells', 'Bell Towers', 'sky', 2, ['smelting'], { copper: 8, brick: 12 }, 'Ring Wicks home to the light.');
 T('sailmaking', 'Sailmaking', 'sky', 2, ['weaving'], { cloth: 10, rope: 10 }, 'Sail Loft.');
-T('shardDelving', 'Shard Delving', 'sky', 2, ['delving', 'toolmaking'], { tool: 8, brick: 16, paper: 6 }, 'Shard Dig: fallen sunlight.');
+T('shardDelving', 'Shard Delving', 'sky', 2, ['delving', 'toolmaking'], { tool: 8, brick: 16, paper: 6, preserve: 6 }, 'Shard Dig: fallen sunlight.');
 T('lyePulp', 'Lye Pulp', 'sky', 3, ['papermaking', 'leaching'], { lye: 8, paper: 14 }, 'Paper from timber, three at a time.');
 T('verdigrisInk', 'Verdigris Ink', 'sky', 3, ['inkmaking', 'delving'], { ink: 8, ore: 12 }, 'Green ink from the ore itself, three at a time.');
 T('almanac', 'The Almanac', 'sky', 3, ['weathervane', 'inkmaking'], { paper: 16, ink: 12 }, 'Read the next two troubles before they come.');

@@ -523,6 +523,16 @@ export class UI {
     this.techHead.textContent = Object.keys(S.tech).length + ' of ' + TECH_IDS.length + ' learned';
     if (this.techSel) this.techInfo(this.techSel);
   }
+  howToGet(g) {
+    const S = this.S, lesson = (id) => id && !S.tech[id] ? ' (first learn ' + TECHS[id].name + ')' : '';
+    const hut = Object.values(BUILDINGS).find(b => b.out === g);
+    if (hut) return 'gathered by the ' + hut.name + lesson(hut.tech);
+    const ways = Object.values(RECIPES).filter(r => r.out[g]);
+    const r = ways.find(r => (!r.tech || S.tech[r.tech]) && (!BUILDINGS[r.b].tech || S.tech[BUILDINGS[r.b].tech])) || ways[0];
+    if (!r) { const by = Object.values(BUILDINGS).find(b => b.by?.[g]); return by ? 'a by-product of the ' + by.name + lesson(by.tech) : 'found out in the valley'; }
+    const b = BUILDINGS[r.b];
+    return 'make at the ' + b.name + ' from ' + Object.keys(r.in).map(NAME).join(' + ') + lesson(!b.tech || S.tech[b.tech] ? r.tech : b.tech);
+  }
   unlocksOf(id) {
     const out = [...Object.values(BUILDINGS).filter(b => b.tech === id).map(b => 'Builds: ' + b.name), ...Object.values(RECIPES).filter(r => r.tech === id).map(r => BUILDINGS[r.b].name + ': ' + Object.keys(r.in).map(NAME).join(' + ') + ' → ' + Object.keys(r.out).map(NAME).join(' + '))];
     return out;
@@ -540,6 +550,8 @@ export class UI {
     for (const u of this.unlocksOf(id)) P.append(el('p', {}, u));
     if (!S.tech[id]) {
       P.append(el('div', { class: 'row' }, 'Needs', Object.entries(t.cost).map(([g, n]) => el('span', { class: (S.x.total[g] || 0) + (S.rstore[id]?.[g] || 0) < n ? 'short' : '', 'data-tip': NAME(g) }, img(g), String(n)))));
+      // say where each short good comes from, and which lesson is in the way
+      for (const [g, n] of Object.entries(t.cost)) if ((S.x.total[g] || 0) + (S.rstore[id]?.[g] || 0) < n) P.append(el('p', { class: 'how' }, NAME(g) + ': ' + this.howToGet(g)));
       const missing = t.req.filter(r => !S.tech[r]);
       if (missing.length) P.append(el('p', {}, 'First: ' + missing.map(r => TECHS[r].name).join(', ')));
       if (t.anyCap) P.append(el('p', {}, 'And the knowledge of any two capstones (★).'));
