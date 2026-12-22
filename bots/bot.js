@@ -5,7 +5,7 @@ import { TECHS, TECH_IDS } from '../src/data/techs.js';
 import { RECIPES } from '../src/data/recipes.js';
 import { GOODS } from '../src/data/goods.js';
 import { STAGES } from '../src/data/world.js';
-import { N, NODE, NODE_NAMES, idx } from '../src/sim/map.js';
+import { N, NODE, NODE_NAMES, T, idx } from '../src/sim/map.js';
 import { canPlace, techAvailable, unlocked, totals, pop, housing, count, recipesFor, sum, season, tidePeak, RECIPES_BY_B } from '../src/sim/core.js';
 import { wallHeight } from '../src/sim/night.js';
 
@@ -125,7 +125,7 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
       const t = TECHS[id];
       // don't start what the town cannot supply
       let can = true;
-      for (const g in t.cost) if (!tot(g) && !S.stats.produced[g]) can = false;
+      // never made yet is fine, as long as something we know how to build could make it
       for (const g in t.cost) if (!tot(g) && !gatherer(g) && !Object.values(RECIPES).some(r => r.out[g] && (!r.tech || S.tech[r.tech]) && unlocked(S, BUILDINGS[r.b]))) can = false;
       let v = needScore(t) - (can ? 0 : 400) - ((shelved.get(id) || 0) > S.t ? 90 : 0) + rnd() * 8;
       if (v > bv) bv = v, best = id;
@@ -194,7 +194,7 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
         const short = w ? Math.max(0, 1 - tot(g) / Math.max(1, w.n)) : 0;
         v = short > 0 ? w.pri * (0.35 + short) : tot(g) < 30 ? 1 : 0;
         for (const x in b.def.by || {}) if (W[x] && tot(x) < W[x].n) v = Math.max(v, W[x].pri * 0.5);
-        if (nodesLeft(b) === 0) { v = 0; if (rnd() < 0.3) cmd({ type: 'demolish', id: b.id }); }
+        if (nodesLeft(b) === 0) { v = 0; if (!['bloom', 'reeds', 'tree', 'bush'].includes(b.def.node) && rnd() < 0.3) cmd({ type: 'demolish', id: b.id }); }
         if (b.b === 'capcellar' || b.b === 'well') n = b.def.slots;
       } else if (b.def.kind === 'work') {
         // pick the recipe whose output we want most
@@ -234,7 +234,42 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
     return build(type, C, C, 34, (x, y) => S.map.height[idx(x, y)] >= 2.7);
   }
 
+  // a site nobody can supply blocks everything queued behind it: take it down, as a player would
+  const siteSeen = new Map();
+  function clearStalled() {
+    for (const b of S.buildings) {
+      if (b.done || b.def.wall) continue;
+      const got = Object.values(b.in).reduce((a, c) => a + c, 0) + b.build * 100;
+      const e = siteSeen.get(b.id);
+      if (!e || got > e.got + 0.01) siteSeen.set(b.id, { got, at: S.t });
+      else if (S.t - e.at > 600 && !b.def.unique) cmd({ type: 'demolish', id: b.id });
+    }
+  }
+  // the great works need a lot of level ground: clear small things for them if need be
+  function placeGreat(type) {
+    const d = BUILDINGS[type];
+    let best = null, bv = 1e9;
+    for (let y = 3; y < N - d.size - 3; y++) for (let x = 3; x < N - d.size - 3; x++) {
+      const why = canPlace(S, type, x, y);
+      const dist = Math.hypot(x + d.size / 2 - C, y + d.size / 2 - C);
+      if (why && why !== 'Something is already here') continue;
+      const inWay = new Set();
+      let ok = true;
+      for (let j = 0; j < d.size && ok; j++) for (let i = 0; i < d.size; i++) {
+        const k = idx(x + i, y + j), o = S.occ[k];
+        if (o) { if (o.def.size > 2 || o.def.unique || o.def.capstone) { ok = false; break; } inWay.add(o); }
+        else if (S.shroud[k] || S.map.type[k] === T.CLIFF || S.map.type[k] === T.WATER || (S.map.node[k] && S.map.amt[k] > 0 && NODE_NAMES[S.map.node[k]] !== 'bush')) { ok = false; break; }
+      }
+      const v = dist + inWay.size * 4;
+      if (ok && v < bv) bv = v, best = [x, y, inWay];
+    }
+    if (!best) return;
+    for (const o of best[2]) cmd({ type: 'demolish', id: o.id });
+    cmd({ type: 'place', b: type, x: best[0], y: best[1] });
+  }
   function construct(W) {
+    clearStalled();
+    if (S.tech.dawnwell && !have('dawnwell')) placeGreat('dawnwell');
     const people = pop(S);
     const mp = P.tight ? 4 : 3;
     // the basics, then whatever the shortage list asks for
@@ -272,7 +307,6 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
     if (S.tech.bells && !have('belltower')) if (tryBuild('belltower', mp)) return;
     if (S.tech.kites && have('scoutpost') < 2) { if (build('scoutpost', C + (rnd() - 0.5) * 30, C + (rnd() - 0.5) * 30, 10)) return; }
     for (const id of ['sunforge', 'mothertree', 'bastion', 'orrery', 'skyhook']) if (S.tech[id] && !have(id)) if (tryBuild(id, mp)) return;
-    if (S.tech.dawnwell && !have('dawnwell')) if (tryBuild('dawnwell', mp + 2)) return;
   }
 
   // ---- hold back the night

@@ -1,0 +1,20 @@
+import { play } from '../bots/bot.js';
+import { TECHS } from '../src/data/techs.js';
+import { RECIPES } from '../src/data/recipes.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+const [profile = 'competent', seed = '104', hours = '6'] = process.argv.slice(2);
+const { S } = play(profile, +seed, +hours, (S) => { if (S.day % 12 === 0) console.log('day', S.day, 'pop', S.wicks.length, 'free', S.wicks.filter(w => !w.job).length, 'tech', Object.keys(S.tech).length, 'res', S.research, 'stage', S.dawn.stage, 'bld', S.buildings.length, 'pending', S.buildings.filter(b => !b.done).length); });
+console.log('research', S.research, S.research && TECHS[S.research].cost, S.research && S.rstore[S.research]);
+console.log('dawn', S.tech.dawnwell, S.dawn);
+const n = {}; for (const b of S.buildings) n[b.b] = (n[b.b] || 0) + 1; console.log(JSON.stringify(n));
+console.log(JSON.stringify(Object.fromEntries(Object.entries(S.x.total).filter(([, v]) => v > 0).map(([g, v]) => [g, Math.round(v)]))));
+for (const b of S.buildings) if (b.def.kind === 'work' || b.b === 'study') console.log(b.b, b.recipe, 'w', b.workers + '/' + b.want, b.status);
+const p = S.buildings.filter(b => !b.done).slice(0, 8); console.log(p.map(b => b.b + JSON.stringify(b.in)).join(' '));
+const { techAvailable } = await import('../src/sim/core.js');
+for (const id in TECHS) if (techAvailable(S, id)) console.log('avail', id, JSON.stringify(TECHS[id].cost), Object.keys(TECHS[id].cost).filter(g => !S.stats.produced[g]).join());
+for (const g of ['copper', 'sunbottle']) for (const b of S.buildings) if (b.inv[g] > 0 || b.in[g] > 0) console.log(g, b.b, 'inv', b.inv[g], 'in', b.in[g], 'resv', b.resv[g]);
+console.log('produced', JSON.stringify(Object.fromEntries(Object.entries(S.stats.produced).map(([g,v])=>[g,Math.round(v)]))));
+const { NODE } = await import('../src/sim/map.js');
+let nr = 0, na = 0; for (let i = 0; i < 10000; i++) if (S.map.node[i] === NODE.REEDS) { nr++; if (S.map.amt[i] > 0) na += S.map.amt[i]; }
+console.log('reeds tiles', nr, 'amount', na);
+for (const b of S.buildings) if (b.b === 'reedcut' || b.b === 'ropewalk') console.log(b.b, b.x, b.y, 'w', b.workers, b.want, b.status, JSON.stringify(b.inv), b.drowned);
