@@ -2,7 +2,7 @@
 export const BUILDINGS = {};
 const B = (id, name, kind, cost, o = {}) => { BUILDINGS[id] = { id, name, kind, cost, size: 2, slots: 0, tech: null, cat: 'Make', blurb: '', ...o }; };
 
-B('hearth', 'The Hearth', 'store', {}, { size: 3, cap: 400, housing: 6, light: { r: 7 }, unbuildable: true, blurb: 'The first flame. If night drowns it, all ends.' });
+B('hearth', 'Hearth', 'store', {}, { size: 3, cap: 400, housing: 6, light: { r: 8 }, unbuildable: true, blurb: 'The first flame. If night drowns it, all ends.' });
 
 // gather
 B('woodcot', 'Woodcutter', 'gather', { timber: 6 }, { slots: 3, node: 'tree', out: 'timber', t: 5, radius: 11, cat: 'Gather', blurb: 'Fells deadwood. Trees regrow if some are left standing.' });
@@ -66,12 +66,12 @@ B('shrine', "Lampmothers' House", 'special', { brick: 24, cloth: 12, candle: 20 
 B('belltower', 'Bell Tower', 'special', { brick: 14, copper: 4 }, { size: 2, light: { r: 3 }, tech: 'bells', cat: 'Town', blurb: 'Rings the alarm: Wicks run for light.' });
 
 // light
-B('torch', 'Torch', 'light', { timber: 3 }, { size: 1, light: { r: 3.6, fuel: 'timber', per: 1 }, cat: 'Light', blurb: 'Burns 1 deadwood a night.' });
-B('candlepost', 'Candle Post', 'light', { plank: 3, candle: 2 }, { size: 1, light: { r: 4.8, fuel: 'candle', per: 1 }, tech: 'candlecraft', cat: 'Light', blurb: 'Wider, steadier light. 1 candle a night.' });
-B('oillamp', 'Oil Lamp', 'light', { brick: 4, copper: 1 }, { size: 1, light: { r: 6, fuel: 'oil', per: 0.7 }, tech: 'lampOil', cat: 'Light', blurb: 'Bright and frugal with oil.' });
-B('glowlamp', 'Glow Lamp', 'light', { plank: 4, glass: 2 }, { size: 1, light: { r: 4.6, fuel: 'jelly', per: 0.6, glow: true }, tech: 'glowLamps', cat: 'Light', blurb: 'Cold living light. Gales cannot snuff it.' });
+B('torch', 'Torch', 'light', { timber: 3 }, { size: 1, light: { r: 4.6, fuel: 'timber', per: 1 }, cat: 'Light', blurb: 'Burns 1 deadwood a night.' });
+B('candlepost', 'Candle Post', 'light', { plank: 3, candle: 2 }, { size: 1, light: { r: 6.2, fuel: 'candle', per: 1 }, tech: 'candlecraft', cat: 'Light', blurb: 'Wider, steadier light. 1 candle a night.' });
+B('oillamp', 'Oil Lamp', 'light', { brick: 4, copper: 1 }, { size: 1, light: { r: 8, fuel: 'oil', per: 0.7 }, tech: 'lampOil', cat: 'Light', blurb: 'Bright and frugal with oil.' });
+B('glowlamp', 'Glow Lamp', 'light', { plank: 4, glass: 2 }, { size: 1, light: { r: 6, fuel: 'jelly', per: 0.6, glow: true }, tech: 'glowLamps', cat: 'Light', blurb: 'Cold living light. Gales cannot snuff it.' });
 B('bonfire', 'Everflame', 'light', { brick: 30, mortar: 20 }, { size: 3, light: { r: 11, fuel: 'fuel', per: 6 }, soot: 3, tech: 'everflame', cat: 'Light', blurb: 'Eats any fuel. Throws a vast, roaring light.' });
-B('moonmoss', 'Moonmoss Bed', 'light', { compost: 4, spore: 2 }, { size: 1, light: { r: 3.4, glow: true }, tech: 'moonmoss', cat: 'Light', walk: true, blurb: 'Living light that asks for nothing once planted.' });
+B('moonmoss', 'Moonmoss Bed', 'light', { compost: 4, spore: 2 }, { size: 1, light: { r: 4.2, glow: true }, tech: 'moonmoss', cat: 'Light', walk: true, blurb: 'Living light that asks for nothing once planted.' });
 B('lighthouse', 'Lighthouse', 'light', { brick: 30, mortar: 16, glass: 6 }, { size: 2, light: { r: 10, fuel: 'oil', per: 2 }, tech: 'lighthouses', cat: 'Light', blurb: 'One great beam. 2 oil a night.' });
 B('sunlamp', 'Sun Lamp', 'light', { copper: 6, sunbottle: 1, brick: 8 }, { size: 1, light: { r: 8, fuel: 'sunbottle', per: 0.12 }, tech: 'sunlamps', cat: 'Light', blurb: 'A bottle lasts eight nights.' });
 B('prismbeacon', 'Prism Beacon', 'light', { concrete: 12, prism: 2, gear: 4 }, { size: 2, light: { r: 12 }, tech: 'beacons', cat: 'Light', blurb: 'Holds a morning inside. Needs no fuel.' });
@@ -105,3 +105,4 @@ import { RECIPES } from './recipes.js';
 RECIPES.sunforge = { id: 'sunforge', b: 'sunforge', in: { charcoal: 6, glass: 1 }, out: { sunshard: 1, ash: 2 }, t: 24, tech: null, note: '' };
 
 for (const b of Object.values(BUILDINGS)) for (const k of Object.keys(b.cost)) if (!b.cost[k]) delete b.cost[k];
+B('ashline', 'Ash Line', 'infra', { ash: 1 }, { size: 1, wall: 0.9, walk: true, secret: 'ashLines', cat: 'Land', drag: true, blurb: 'A line the night will not cross, while it stays shallow. Wicks step over it.' });
