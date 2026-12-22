@@ -150,7 +150,7 @@ function environment(S, dt) {
   for (const b of S.buildings) if (b.def.rain && b.done && (b.inv.water || 0) < 60) b.inv.water = (b.inv.water || 0) + 0.12 * dt;
   let soot = 0;
   for (const b of S.buildings) if (b.def.soot && b.done && (b.working > S.tick - 10 || b.def.kind === 'light' && b.fueled)) soot += b.def.soot;
-  S.soot = Math.max(0, Math.min(1, S.soot + soot * 0.0006 * dt - S.soot * 0.004 * dt));
+  S.soot = Math.max(0, Math.min(1, S.soot + soot * 0.00014 * dt - S.soot * 0.004 * dt));
   // courier moths: lures beside stores haul for free
   for (const l of S.buildings) {
     if (l.b !== 'mothlure' || !l.done) continue;

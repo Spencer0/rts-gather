@@ -16,7 +16,7 @@ const $ = (s, el = document) => el.querySelector(s);
 export const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const k in attrs) { if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else if (k === 'html') e.innerHTML = attrs[k]; else if (attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k]); }
-  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
   return e;
 };
 const img = (g) => el('img', { src: goodIcon(g), alt: GOODS[g].name, class: 'mini' });
@@ -29,6 +29,7 @@ export class UI {
     this.app = app;
     this.root = $('#ui');
     this.shown = {}; this.last = 0; this.selection = null; this.buildCat = 'Gather';
+    this.badges = this.add(el('div', { id: 'badges' })); // first, so world markers sit beneath the interface
     this.res = this.add(el('div', { id: 'res' }));
     this.top = this.add(el('div', { id: 'top' }));
     this.pills = el('div', { class: 'stack' }); this.top.append(this.pills);
@@ -44,7 +45,6 @@ export class UI {
     this.hintBox = this.add(el('div', { id: 'hint', class: 'card hidden' }));
     this.captionBox = this.add(el('div', { id: 'caption', class: 'hidden' }));
     this.mini = this.add(el('div', { id: 'mini', class: 'card hidden' }, el('canvas', { width: 200, height: 200 })));
-    this.badges = this.add(el('div', { id: 'badges' }));
     this.tooltip = this.add(el('div', { id: 'tooltip', class: 'card hidden' }));
     this.miniImg = null;
     const mc = $('canvas', this.mini);
@@ -164,6 +164,7 @@ export class UI {
       c.node.classList.toggle('low', v < 3);
       c.node.dataset.tip = this.goodTip(g);
     }
+    this.res.classList.toggle('dense', this.res.childElementCount > 20);
     if (this.shown.res) return;
     this.shown.res = true; this.app.audio.play('ceremony');
   }
@@ -263,7 +264,7 @@ export class UI {
     const S = this.S, R = this.app.renderer;
     if (!S || this.app.titleOpen || !R.S) return;
     let n = 0;
-    const live = new Set();
+    const live = new Set(), seen = {};
     const show = (key, x, y, z, p, click) => {
       const [sx, sy, w] = R.screen(x, y, z);
       if (w < 0 || sx < -40 || sy < -40 || sx > innerWidth + 40 || sy > innerHeight + 40) return;
@@ -276,9 +277,11 @@ export class UI {
       e.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; e.style.left = '0'; e.style.top = '0';
     };
     for (const b of S.buildings) {
-      if (n >= 30) break;
+      if (n >= 14) break;
       const p = this.problem(b);
       if (!p) continue;
+      const kind = p.icon || p.text;
+      if ((seen[kind] = (seen[kind] || 0) + 1) > 2) continue; // two examples of one trouble are enough
       const x = b.x + b.def.size / 2, z = b.y + b.def.size / 2;
       show('b' + b.id, x, R.ground(x, z) + 1.6 + b.def.size * 0.35, z, p, () => this.select({ type: 'building', id: b.id })); n++;
     }
@@ -394,7 +397,7 @@ export class UI {
     this.panelSig = sig;
     const scroll = P.scrollTop;
     P.textContent = '';
-    P.append(...content().flat().filter(Boolean));
+    P.append(...content().flat(Infinity).filter(Boolean));
     P.scrollTop = scroll;
   }
   title(text) { return el('h3', {}, text, el('button', { onclick: () => this.select(null), title: 'Close (Esc)' }, '✕')); }
@@ -477,7 +480,7 @@ export class UI {
       const a = pos[r], b = pos[id], path = document.createElementNS(NS, 'path');
       const x0 = a[0] + NW, y0 = a[1] + NH / 2, x1 = b[0], y1 = b[1] + NH / 2, mx = (x0 + x1) / 2;
       path.setAttribute('d', `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`);
-      path.setAttribute('fill', 'none'); path.setAttribute('stroke', BRANCHES[TECHS[id].branch].color); path.setAttribute('stroke-width', '2.5'); path.setAttribute('opacity', '.4'); path.dataset.from = r; path.dataset.to = id;
+      path.setAttribute('fill', 'none'); path.setAttribute('stroke', BRANCHES[TECHS[id].branch].color); path.setAttribute('stroke-width', '2.5'); path.setAttribute('opacity', TECHS[r].branch === TECHS[id].branch ? '.45' : '.12'); // cross-branch links stay faint until asked about path.dataset.from = r; path.dataset.to = id;
       svg.append(path);
     }
     canvas.append(svg);
@@ -525,6 +528,7 @@ export class UI {
   }
   techInfo(id) {
     this.techSel = id;
+    for (const p of this.tech.querySelectorAll('path')) p.classList.toggle('lit', p.dataset.to === id || p.dataset.from === id);
     const S = this.S, t = TECHS[id], P = this.techSide;
     const sig = id + (S.tech[id] ? 1 : 0) + S.research + S.rqueue.join() + Object.keys(S.tech).length + Object.entries(t.cost).map(([g]) => S.x.total[g] | 0).join();
     if (sig === P.dataset.sig) return;

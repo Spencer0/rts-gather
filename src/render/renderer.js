@@ -230,9 +230,9 @@ export class Renderer {
       for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(200, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(200, cx + r); x++) {
         const q = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
         if (q >= 1) continue;
-        const v = (1 - q * q) * (1 - q * 0.35), o = (y * 200 + x) * 4;
+        const v = (1 - q * q) * (1 - q * 0.5), o = (y * 200 + x) * 4;
         // screen blend keeps overlapping lamps from burning out
-        for (let c = 0; c < 3; c++) d[o + c] = 255 - ((255 - d[o + c]) * (255 - col[c] * v * 200)) / 255;
+        for (let c = 0; c < 3; c++) d[o + c] = 255 - ((255 - d[o + c]) * (255 - col[c] * v * 215)) / 255;
       }
     }
     this.upload(this.tex.light, d);

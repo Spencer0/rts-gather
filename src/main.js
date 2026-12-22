@@ -154,6 +154,9 @@ class App {
     store.set('settings', JSON.stringify(s));
   }
 
+  // used by automated tests and screenshots: run the simulation forward without waiting
+  advance(seconds) { for (let i = 0; i < seconds / K.dt; i++) { step(this.S); if (this.S.tick % 25 === 0) this.rateHist.push({ t: this.S.t, p: { ...this.S.stats.produced }, s: { ...this.S.x.total } }); } this.rateHist = this.rateHist.slice(-24); }
+
   // ---------------------------------------------------------------- orders
   cmd(c) {
     const r = command(this.S, c);
