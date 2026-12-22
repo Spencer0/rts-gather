@@ -66,6 +66,7 @@ a.link { color:#7a2a8a; cursor:pointer; text-decoration:underline; }
 .badge img { width:19px; height:19px; } .badge.bad { background:#ffb0a8; } .badge.warn { background:#ffdc9a; }
 .badge.speech { width:auto; height:auto; padding:3px 9px; border-radius:12px 12px 12px 2px; font-size:12px; white-space:nowrap; }
 #meter { position:fixed; right:10px; bottom:10px; z-index:30; font-variant-numeric:tabular-nums; }
+.modal textarea { width:100%; box-sizing:border-box; margin-top:8px; user-select:text; }
 #marquee { position:fixed; border:2px dashed #ffe7a0; background:#ffd77a22; pointer-events:none; }
 .modal { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; background:#140f22a8; animation:fade .35s; }
 @keyframes fade { from { opacity:0; } }

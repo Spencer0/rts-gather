@@ -37,6 +37,11 @@ class App {
     this.lastT = performance.now();
     requestAnimationFrame((t) => this.frame(t));
     window.gloamtide = this; // for bug reports and automated smoke tests
+    // a republished page reloads: carry the valley across
+    const hot = window.claude?.hot;
+    hot?.snapshot?.(() => { const playing = !this.titleOpen && !this.ended; if (playing) this.save(); return { playing }; });
+    const resume = (d) => { if (d?.playing) this.loadKey('auto'); };
+    if (hot?.ready) hot.ready(resume); else resume(hot?.data);
   }
 
   // ---------------------------------------------------------------- game lifecycle
@@ -101,7 +106,13 @@ class App {
       if (!f) return;
       try { const d = JSON.parse(await f.text()); deserialize(d.state); store.set('auto', JSON.stringify({ ...d, when: Date.now() })); this.loadKey('auto'); } catch (err) { this.ui.modal([el('h2', {}, 'That file is not a Gloamtide save'), el('p', {}, String(err.message)), el('button', { onclick: () => this.slotsDialog(false) }, 'Back')]); }
     } });
-    this.ui.modal([el('h2', {}, saving ? 'Save' : 'Load'), rows, saving ? el('button', { onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([this.saveData()], { type: 'application/json' })), download: 'gloamtide-day' + this.S.day + '.json' }); document.body.append(a); a.click(); a.remove(); } }, 'Export to a file') : el('label', { class: 'set' }, 'Import a file', file), el('button', { onclick: () => (this.titleOpen ? this.showTitle() : this.pauseMenu()) }, 'Back')]);
+    // hosted pages block downloads, so a save can also travel as text
+    const text = el('textarea', { rows: 3, 'aria-label': 'Save text', placeholder: saving ? '' : 'Or paste a copied save here' });
+    const useText = () => { try { const d = JSON.parse(text.value); deserialize(d.state); store.set('auto', JSON.stringify({ ...d, when: Date.now() })); this.loadKey('auto'); } catch (err) { text.value = ''; text.placeholder = 'That was not a Gloamtide save.'; } };
+    const travel = saving
+      ? [el('button', { onclick: async (e) => { text.value = this.saveData(); text.select(); try { await navigator.clipboard.writeText(text.value); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Press Ctrl+C to copy'; } } }, 'Copy save as text'), text]
+      : [text, el('button', { onclick: useText }, 'Load pasted save')];
+    this.ui.modal([el('h2', {}, saving ? 'Save' : 'Load'), rows, travel, saving ? el('button', { onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([this.saveData()], { type: 'application/json' })), download: 'gloamtide-day' + this.S.day + '.json' }); document.body.append(a); a.click(); a.remove(); } }, 'Export to a file') : el('label', { class: 'set' }, 'Import a file', file), el('button', { onclick: () => (this.titleOpen ? this.showTitle() : this.pauseMenu()) }, 'Back')]);
   }
   showTitle() {
     this.ui.closeModal(); this.ui.closeTech(); this.cancelPlace(); this.ui.select(null);

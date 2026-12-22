@@ -55,7 +55,7 @@ Measured in a cloud container with **no GPU**, not on the reference laptop.
 6. Almost no UI early — **met**. The late interface is crowded, with about 50 resource chips.
 7. Each loss triggered and avoidable — **yes, in tests**. The tests set up the state directly, so they do not show how a player arrives there.
 8. Lexicon — `LEXICON.md`, self-assessed.
-9. No console errors in the browser runs. **Audio has never been listened to.** Not every button, the endings screen or save import/export was exercised.
+9. No console errors in the browser runs. **Audio has never been listened to.** The ending and loss screens and save-as-text were checked; saving to and loading from a file, and most other buttons, were not.
 
 ## What to do next, in order
 
