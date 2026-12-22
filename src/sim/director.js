@@ -23,7 +23,7 @@ function plan(S, after) {
   // threat budget: grows with time, eases off a struggling town
   let sev = Math.min(1.35, 0.55 + S.day / 75) * S.opts.pressure;
   if (S.despair > 30 || pop(S) < 4 + S.day / 8 || S.day - (S.flags.lastDeath || -9) < 3) sev *= 0.65;
-  return { kind, sev: Math.round(sev * 100) / 100, gap: 2 + randInt(S, 2) };
+  return { kind, sev: Math.round(sev * 100) / 100, gap: S.opts.mutators.includes('restless') ? 1 + randInt(S, 2) : 2 + randInt(S, 2) };
 }
 
 export function directorDawn(S) {

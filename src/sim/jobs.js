@@ -292,6 +292,7 @@ export function gatherRate(S, hut) {
   if (hut.b === 'well') m = S.map.height[i] < 2.8 ? 1.4 : 1;
   if (hut.b === 'apiary') m = se === 3 ? 0 : se === 1 ? 1.25 : 1;
   if (hut.b === 'mine' && S.perks.richMines) m = 1.5;
+  if (S.opts.mutators.includes('meagre')) m *= 0.75;
   if (S.dir.active?.kind === 'cold' && S.dir.active.until >= S.day) { if (hut.b === 'garden' || hut.b === 'apiary') m *= 0.2; if (hut.b === 'well') m *= 0.5; }
   return m;
 }

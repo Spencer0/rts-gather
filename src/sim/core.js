@@ -106,6 +106,7 @@ export function tidePeak(S, day = S.day) {
   for (let i = 0; i < S.dawn.stage; i++) v += STAGES[i].surge * 0.6;
   if (S.dawn.stage < 4 && Object.keys(S.dawn.have).length) v += STAGES[S.dawn.stage].surge * 0.4;
   if (S.secrets.singingStonesActive) v -= 0.6;
+  if (S.opts.mutators.includes('deep')) v += 0.35;
   return v * (0.82 + 0.18 * S.opts.pressure);
 }
 export function tideLevel(S) {
@@ -272,6 +273,15 @@ export function command(S, c) {
       if (!w) return no('Every Wick is busy');
       w.task = { k: 'hand', i: c.i, p: 0, stage: 0, trips: 3 }; w.job = 0;
       return { ok: true, wick: w.id };
+    }
+    case 'assign': {
+      const w = S.wicks.find(v => v.id === c.wick);
+      if (!w || !b || !b.def.slots || !b.done) return no('No places here');
+      const here = S.wicks.filter(v => v.job === b.id && v !== w);
+      if (here.length >= b.def.slots) return no('No places left');
+      if (w.job && w.job !== b.id) { const old = S.x.byId.get(w.job); if (old) old.want = Math.max(0, old.want - 1); }
+      w.job = b.id; w.task = null; b.want = Math.max(b.want, here.length + 1);
+      return { ok: true };
     }
     case 'move': {
       const w = S.wicks.find(v => v.id === c.wick);
