@@ -139,7 +139,7 @@ export class Renderer {
   ground(x, z) { return this.levelAt(x, z) * HS; }
   buildTerrain() {
     const S = this.S, m = S.map, seed = S.seed;
-    const COL = [['#86b455', '#6f9e48', '#a3c465'], ['#5f8a48', '#4f7640', '#7b9a4e'], ['#55705c', '#45604f', '#6a7a5a'], ['#cfc9b8', '#b5ae9f', '#e0dccd'], ['#e0c286', '#d1ac70', '#efd9a2'], ['#3f6a70', '#345a62', '#4a7a78'], ['#8d8698', '#716a7e', '#a59db0']].map(a => a.map(hex));
+    const COL = [['#86b455', '#6f9e48', '#a3c465'], ['#5f8a48', '#4f7640', '#7b9a4e'], ['#55705c', '#45604f', '#6a7a5a'], ['#b3ac9c', '#948d80', '#c4bfb0'], ['#c49f62', '#b28c53', '#d4b276'], ['#3f6a70', '#345a62', '#4a7a78'], ['#8d8698', '#716a7e', '#a59db0']].map(a => a.map(hex));
     const NV = N + 1;
     const hgt = new Float32Array(NV * NV), col = [], grass = new Float32Array(NV * NV);
     for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {

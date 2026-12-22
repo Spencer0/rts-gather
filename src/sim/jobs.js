@@ -313,7 +313,7 @@ function doGather(S, w, hut, dt) {
   }
   if (!def.node || dregs) {
     if (!walkB(S, w, hut, dt)) { w.st = 'Walking to the ' + def.name; return; }
-    t.p += (dt * speed * (dregs ? 0.25 : 1)) / def.t;
+    t.p += (dt * speed * (dregs ? 0.4 : 1)) / def.t;
     w.st = 'Working the ' + def.name; hut.status = dregs ? 'Scraping the dregs: the ' + def.node + ' is spent' : 'Working'; hut.working = S.tick;
     if (t.p >= 1) {
       t.p = 0;

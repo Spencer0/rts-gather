@@ -140,7 +140,7 @@ class App {
       select('Picture quality', 'quality', [['auto', 'Adapt to this machine'], ['high', 'High'], ['low', 'Low']]),
       select('Pressure from the world', 'pressure', [[0.6, 'Gentle'], [1, 'As intended'], [1.3, 'Harsh']]),
       range('Interface size', () => s.ui, (v) => (s.ui = v), 0.85, 1.5, 0.05),
-      check('Sound captions', 'captions'), check('Reduced motion', 'reduced'), check('Colour-blind safe signals', 'cb'), check('Move view at screen edges', 'edge'), check('Trackpad mode', 'trackpad'),
+      check('Sound captions', 'captions'), check('Reduced motion', 'reduced'), check('Colour-blind safe signals', 'cb'), check('Move view at screen edges', 'edge'), check('Trackpad mode', 'trackpad'), check('Show frame times', 'meter'),
       el('h3', {}, 'Keys'), bind, el('button', { onclick: () => (this.titleOpen ? this.ui.closeModal() : this.pauseMenu()) }, 'Done')]);
   }
   applySettings() {
@@ -462,6 +462,15 @@ class App {
     const crisis = S.dir.active && S.dir.active.day === S.day ? S.dir.active.kind : null;
     this.audio.update({ zoom: cam.dist, gale: crisis === 'gale', winter: season(S) === 3, night: p > K.duskStart + 8, tide: Math.min(1, S.x.level / 6), nearFire: fire, rain: season(S) === 0 && (S.day % 3 === 1), crisis: !!crisis || S.heart < 60, scale: Math.min(1, S.buildings.length / 90), title: this.titleOpen, won: !!S.won, busy: !this.titleOpen, trades, tension: S.despair / 100, rite: S.dawn.stage });
   }
+  // the worst frame of the last ten seconds, for checking the frame-rate floor on a real machine
+  meter(raw) {
+    if (!this.settings.meter) { this.meterEl?.remove(); this.meterEl = null; return; }
+    const f = (this.frames ||= []);
+    if (raw > 0 && raw < 1000) f.push(raw);
+    while (f.length > 600) f.shift();
+    if (!this.meterEl) { this.meterEl = el('div', { id: 'meter', class: 'pill' }); document.body.append(this.meterEl); }
+    if (f.length % 30 === 0 || !this.meterEl.textContent) { const s = [...f].sort((a, b) => a - b); if (s.length) this.meterEl.textContent = `frame ${s[s.length >> 1].toFixed(1)} ms · worst ${s.at(-1).toFixed(1)} ms · game code ${this.workMs.toFixed(1)} ms`; }
+  }
   fail(err) {
     console.error(err);
     if (this.failed) return;
@@ -508,6 +517,7 @@ class App {
     this.ui.update(now);
     if ((this.sndT = (this.sndT || 0) + 1) % 6 === 0) this.soundscape();
     this.workMs = performance.now() - work0;
+    this.meter(raw);
     if (this.settings.quality === 'auto' && raw < 250) this.renderer.adapt(raw);
   }
 }

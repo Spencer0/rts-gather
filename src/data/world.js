@@ -10,10 +10,10 @@ export const EXTRA_USES = {
 
 // The Dawnwell: four rites. None of them needs a fork-locked good.
 export const STAGES = [
-  { name: 'The Footing', blurb: 'A well deep enough for a sun.', cost: { concrete: 80, brick: 120, plank: 160, tool: 30 }, work: 300, surge: 0.6 },
-  { name: 'The Throat', blurb: 'Copper ribs to carry it up.', cost: { copper: 70, gear: 45, spring: 14, rope: 80, soap: 16, preserve: 60 }, work: 360, surge: 0.9 },
-  { name: 'The Eye', blurb: 'So it can find its way.', cost: { lens: 26, prism: 10, glass: 50, silk: 30, sail: 14, ink: 20 }, work: 420, surge: 1.2 },
-  { name: 'The Calling', blurb: 'Everything you are, set alight.', cost: { sunbottle: 16, candle: 200, jelly: 40, oil: 60, mead: 30, tincture: 12, gas: 14, cake: 60 }, work: 480, surge: 1.6 },
+  { name: 'The Footing', blurb: 'A well deep enough for a sun.', cost: { concrete: 56, brick: 84, plank: 112, tool: 21 }, work: 240, surge: 0.6 },
+  { name: 'The Throat', blurb: 'Copper ribs to carry it up.', cost: { copper: 49, gear: 32, spring: 10, rope: 56, soap: 12, preserve: 42 }, work: 288, surge: 0.9 },
+  { name: 'The Eye', blurb: 'So it can find its way.', cost: { lens: 19, prism: 7, glass: 35, silk: 21, sail: 10, ink: 14 }, work: 336, surge: 1.2 },
+  { name: 'The Calling', blurb: 'Everything you are, set alight.', cost: { sunbottle: 12, candle: 140, jelly: 28, oil: 42, mead: 21, tincture: 9, gas: 10, cake: 42 }, work: 384, surge: 1.6 },
 ];
 
 export const ENDINGS = {
