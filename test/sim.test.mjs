@@ -117,6 +117,9 @@ test('queuing a lesson never interrupts the current one, and unqueuing drops wha
   assert.deepEqual(S.rqueue, [b, next]);
   command(S, { type: 'unqueue', tech: b });
   assert.deepEqual(S.rqueue, []);
+  command(S, { type: 'research', tech: b, queue: true });
+  command(S, { type: 'unqueue', tech: a });
+  assert.equal(S.research, b, 'dropping the current lesson starts the next');
 });
 
 test('a posted wick fetches ingredients when nobody is free', () => {

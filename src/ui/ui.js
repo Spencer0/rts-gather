@@ -572,7 +572,7 @@ export class UI {
       if (t.anyCap) P.append(el('p', {}, 'And the knowledge of any two capstones (★).'));
       const planned = S.research === id || S.rqueue.includes(id);
       P.append(el('div', { class: 'row' },
-        S.research === id ? el('button', { disabled: true }, 'Studying') : S.rqueue.includes(id) ? el('button', { onclick: () => this.pickTech(id) }, 'Remove from queue') : el('button', { disabled: !queueable(S, id), onclick: () => this.pickTech(id) }, S.research ? 'Add to queue' : 'Study this'),
+        S.research === id ? el('button', { onclick: () => this.pickTech(id) }, 'Stop studying') : S.rqueue.includes(id) ? el('button', { onclick: () => this.pickTech(id) }, 'Remove from queue') : el('button', { disabled: !queueable(S, id), onclick: () => this.pickTech(id) }, S.research ? 'Add to queue' : 'Study this'),
         S.research && S.research !== id ? el('button', { disabled: !techAvailable(S, id), onclick: () => this.pickTech(id, true) }, 'Study now') : null));
       if (!planned) P.append(el('p', {}, 'Numbers on the tree show the order of study.'));
     } else P.append(el('p', {}, '✓ Learned'));
@@ -580,8 +580,8 @@ export class UI {
   // a click queues (or unqueues); only "Study now" interrupts
   pickTech(id, now) {
     const S = this.S, t = TECHS[id];
-    if (!now && S.rqueue.includes(id)) { this.cmd({ type: 'unqueue', tech: id }); this.refreshTech(); return; }
-    if (S.research === id) { this.techInfo(id); return; }
+    if (!now && (S.rqueue.includes(id) || S.research === id)) { this.cmd({ type: 'unqueue', tech: id }); this.refreshTech(); return; }
+    if (S.research === id) return;
     if (!(now ? techAvailable(S, id) : queueable(S, id))) { this.app.audio.play('deny'); this.techInfo(id); return; }
     if (t.excl && !this.shown['excl' + id]) { this.shown['excl' + id] = true; this.techInfo(id); this.hintBox.classList.add('hidden'); this.app.audio.play('forecast'); this.techSide.append(el('p', { class: 'short' }, 'This choice cannot be undone. Click again to commit.')); this.techSide.dataset.sig = 'confirm'; this.techSel = null; return; }
     this.cmd({ type: 'research', tech: id, queue: !now, keep: now });

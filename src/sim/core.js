@@ -272,9 +272,10 @@ export function command(S, c) {
     case 'keep': if (!b || !S.tech.standingOrders) return no('Needs Standing Orders'); b.keep = Math.max(0, c.n | 0); return { ok: true };
     case 'auto': if (!b || !S.tech.standingOrders) return no('Needs Standing Orders'); b.auto = !b.auto; return { ok: true };
     case 'unqueue': {
+      // dropping the current lesson starts the next; whatever needed the dropped one goes too
       const kept = [];
-      for (const q of S.rqueue) if (q !== c.tech && ready(S, q, [S.research, ...kept])) kept.push(q);
-      S.rqueue = kept; return { ok: true };
+      for (const q of [S.research, ...S.rqueue]) if (q && q !== c.tech && ready(S, q, kept)) kept.push(q);
+      S.research = kept.shift() || null; S.rqueue = kept; return { ok: true };
     }
     case 'research': {
       const t = TECHS[c.tech];
