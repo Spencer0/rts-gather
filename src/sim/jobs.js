@@ -140,6 +140,18 @@ function startHaul(S, w, src, to, g, n) {
   to.inc[g] = (to.inc[g] || 0) + n;
 }
 const dec = (o, g, n) => { if (o[g] !== undefined) { o[g] -= n; if (o[g] < 1e-6) delete o[g]; } };
+// A posted Wick whose building is full carries the output to a store themselves, so a town with no free hands still flows.
+const isFull = (b) => b.def.kind === 'gather' ? sum(b.inv) >= 24 : b.def.kind === 'work' && !b.busy && sum(b.inv) >= 20;
+function clearOutput(S, w, b) {
+  for (const g of Object.keys(b.inv).sort((x, y) => avail(b, y) - avail(b, x))) {
+    if (avail(b, g) < 1) continue;
+    const to = findStore(S, b, g);
+    if (!to || (S.x.level > 0.4 && !w.auto && (!litB(S, b) || !litB(S, to)))) continue;
+    startHaul(S, w, b, to, g, Math.min(carryCap(S, w), avail(b, g), storeAccepts(to, g)));
+    return true;
+  }
+  return false;
+}
 export function abortTask(S, w) {
   const t = w.task;
   if (t && t.k === 'haul') {
@@ -450,7 +462,7 @@ function rite(S, w, b, dt) {
 
 // ---------------------------------------------------------------- per-wick update
 export function updateWick(S, w, dt, idle) {
-  const t = w.task;
+  let t = w.task;
   const tile = tileOf(w);
   const dark = S.x.level > 0.4;
   if (t && t.k === 'move') {
@@ -519,10 +531,18 @@ export function updateWick(S, w, dt, idle) {
   if (job) {
     if (job.drowned && !(S.tech.gloamFarming && job.b === 'capcellar')) { w.st = 'Cannot work: ' + job.def.name + ' is drowned'; walkB(S, w, S.buildings[0], dt); w.task = null; return; }
     if (job.paused || !job.done || job.damage > 0.25) { w.st = 'Waiting at a stopped ' + job.def.name; walkB(S, w, job, dt); return; }
-    if (job.def.kind === 'gather') doGather(S, w, job, dt); else doWork(S, w, job, dt);
-    return;
+    const emptying = w.task?.k === 'haul' || (isFull(job) && !w.carry && clearOutput(S, w, job));
+    if (!emptying) {
+      if (job.def.kind === 'gather') doGather(S, w, job, dt); else doWork(S, w, job, dt);
+      if (isFull(job) && !Object.keys(job.inv).some(g => avail(job, g) >= 1 && findStore(S, job, g))) {
+        const g = Object.keys(job.inv).sort((x, y) => job.inv[y] - job.inv[x])[0];
+        job.status = w.st = 'Full: no store has room for ' + GOODS[g].name.toLowerCase();
+      }
+      return;
+    }
+    t = w.task;
   }
-  // free hands: hauling and building
+  // hauling (free hands, or a posted Wick emptying their own building) and building
   if (t && t.k === 'haul') {
     const src = S.x.byId.get(t.from), to = S.x.byId.get(t.to);
     if (!to || (t.stage === 0 && !src)) { abortTask(S, w); w.carry = null; return; }

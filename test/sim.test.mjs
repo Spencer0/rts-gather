@@ -90,3 +90,16 @@ test('a fed, lit town left alone for three days is still standing', () => {
   run(S, K.day * 3, null, (S) => { hearth(S).inv.berry = 60; });
   assert.equal(S.lost, null);
 });
+
+test('a posted wick empties their own full hut when nobody is free', () => {
+  const S = newGame(3);
+  const h = S.buildings[0];
+  const hut = addBuilding(S, 'woodcot', h.x + 5, h.y, true);
+  for (const w of S.wicks.slice(1)) w.auto = false;
+  S.wicks.length = 1;
+  command(S, { type: 'assign', wick: S.wicks[0].id, id: hut.id });
+  hut.inv = { timber: 24 };
+  const before = h.inv.timber || 0;
+  for (let i = 0; i < 300; i++) step(S);
+  assert.ok((h.inv.timber || 0) > before, 'timber reached the Hearth');
+});
