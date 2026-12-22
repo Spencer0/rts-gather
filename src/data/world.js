@@ -1,18 +1,12 @@
 // Sinks outside recipes, the final undertaking, discoveries, traits and names.
+// Only uses the simulation really performs. 'visitor': the pedlar accepts any surplus of it.
 export const EXTRA_USES = {
   timber: ['warmth', 'fuel'], peat: ['warmth', 'fuel'], charcoal: ['warmth', 'fuel'], oil: ['fuel'],
-  berry: ['eaten', 'visitor'], mash: ['eaten', 'visitor'], cake: ['eaten', 'visitor'], preserve: ['eaten', 'visitor'],
-  wax: ['dip'], rope: ['dip'], honey: ['visitor'], mead: ['cheer', 'festival', 'visitor'],
-  soap: ['pox', 'mothblight'], tincture: ['infirmary', 'pox'], tool: ['gathering', 'repair'], plank: ['repair'], stone: ['repair', 'salt'],
-  compost: ['gardens'], rot: ['spread', 'sporelore'], ash: ['ashline'], lye: ['ashline'], slag: ['ashline'],
-  candle: ['festival'], nectar: ['visitor'], water: ['dousing'], silk: ['visitor'],
-  glowcap: ['eaten-raw'], clay: ['repair'], reed: ['repair'], sand: ['dousing'], glass: ['visitor'], copper: ['visitor'],
-  ore: ['visitor'], cogheart: ['automaton', 'rite-haste', 'visitor'],
-  sunshard: ['visitor'], sunbottle: ['flare'], oil2: [], prism: ['visitor'], gas: ['visitor'], concrete: ['repair'],
-  jelly: ['visitor'], spore: ['visitor'], paper: ['visitor'], ink: ['visitor'], cloth: ['visitor'], sail: ['visitor'],
-  gear: ['repair'], spring: ['visitor'], wire: ['visitor'], mortar: ['repair'], brick: ['repair'], lens: ['visitor'],
+  berry: ['eaten'], mash: ['eaten'], cake: ['eaten'], preserve: ['eaten'], glowcap: ['eaten'],
+  wax: ['dip'], reed: ['dip'], mead: ['cheer', 'festival'], candle: ['festival'],
+  soap: ['pox', 'mothblight'], tincture: ['infirmary'], tool: ['gathering'], plank: ['repair'],
+  compost: ['gardens'], cogheart: ['automaton', 'rite-haste'], sunbottle: ['flare'],
 };
-delete EXTRA_USES.oil2;
 
 // The Dawnwell: four rites. None of them needs a fork-locked good.
 export const STAGES = [

@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { newGame, deserialize, serialize, step, command, K } from '../src/sim/sim.js';
+import { makeBot } from '../bots/bot.js';
+import { addBuilding, totals } from '../src/sim/core.js';
+
+const run = (S, seconds, bot, each) => { for (let i = 0; i < seconds / K.dt && !S.lost && !S.won; i++) { step(S); if (bot && i % 5 === 0) bot(); each?.(S, i); } return S; };
+const played = (seed, seconds, profile = 'competent') => { const S = newGame(seed); run(S, seconds, makeBot(S, profile, seed)); return S; };
+
+test('data: every good and lesson is reachable under every fork, with three real uses', () => {
+  assert.match(execFileSync('node', ['tools/validate.mjs']).toString(), /DATA OK/);
+});
+
+test('the simulation is deterministic', () => {
+  assert.equal(serialize(played(5, 1500)), serialize(played(5, 1500)));
+});
+
+test('a save round-trips and keeps running', () => {
+  const a = played(6, 1500), text = serialize(a), b = deserialize(text);
+  assert.equal(serialize(b), text);
+  run(b, 300);
+  assert.ok(b.t > a.t);
+});
+
+test('stock never goes negative over an hour of play', () => {
+  const S = newGame(8);
+  run(S, 3600, makeBot(S, 'competent', 8), (S, i) => {
+    if (i % 100) return;
+    for (const b of S.buildings) for (const g in b.inv) assert.ok(b.inv[g] > -1e-6, `${b.b} holds ${b.inv[g]} ${g}`);
+  });
+});
+
+test('random orders never break the rules', () => {
+  const S = newGame(9);
+  run(S, 2400, makeBot(S, 'chaos', 9));
+  assert.ok(Number.isFinite(S.heart) && Number.isFinite(S.despair));
+});
+
+// ---- the three ways to lose: each happens, gives warning first, and can be prevented
+const hearth = (S) => S.buildings[0];
+
+test('engulfed: a neglected Hearth drowns late in the year, after warnings', () => {
+  const S = newGame(11);
+  S.day = 70; hearth(S).inv = { berry: 400 };
+  let warnedAt = null;
+  // no lamps and no walls: the Hearth burns alone
+  S.x.lightDirty = true;
+  run(S, 3000, null, (S) => { if (warnedAt === null && S.heart <= 75) warnedAt = S.t; hearth(S).inv.berry = 400; });
+  assert.equal(S.lost?.how, 'engulfed');
+  assert.ok(warnedAt !== null && S.t - warnedAt >= 30, 'there was time between the warning and the end');
+});
+
+test('engulfed is prevented by ringing the Hearth with light', () => {
+  const S = newGame(11);
+  S.day = 70; hearth(S).inv = { berry: 400, timber: 400, candle: 200 };
+  const h = hearth(S);
+  for (let k = 0; k < 16; k++) { const x = Math.round(h.x + 1 + Math.cos(k / 16 * 6.283) * 9), y = Math.round(h.y + 1 + Math.sin(k / 16 * 6.283) * 9); S.map.node[y * 100 + x] = 0; addBuilding(S, 'candlepost', x, y, true); }
+  run(S, 900, null, (S) => { Object.assign(hearth(S).inv, { berry: 400, candle: 200 }); });
+  assert.notEqual(S.lost?.how, 'engulfed');
+});
+
+test('snuffed out: with no food the town gutters over several mornings', () => {
+  const S = newGame(12);
+  hearth(S).inv = {};
+  let firstWarning = null;
+  run(S, 6000, null, (S) => { if (firstWarning === null && S.events.some(e => /breakfast/.test(e.msg))) firstWarning = S.t; });
+  assert.ok(S.lost, 'the town is lost');
+  assert.ok(['snuffed', 'despair'].includes(S.lost.how));
+  assert.ok(S.t - firstWarning >= 300, 'warned at least a day ahead');
+});
+
+test('despair: sustained misery ends in the long walk, after warnings', () => {
+  const S = newGame(13);
+  let warned = false;
+  run(S, 9000, null, (S, i) => { if (i % 25) return; hearth(S).inv.berry = 100; for (const w of S.wicks) w.morale = Math.min(w.morale, 5), w.flame = 100; warned ||= S.despair > 30; });
+  assert.equal(S.lost?.how, 'despair');
+  assert.ok(warned);
+});
+
+test('despair is held off by a feast', () => {
+  const S = newGame(13);
+  S.despair = 80; hearth(S).inv = { berry: 80 }; totals(S);
+  assert.ok(command(S, { type: 'feast' }).ok);
+  assert.ok(S.despair < 50);
+});
+
+test('a fed, lit town left alone for three days is still standing', () => {
+  const S = newGame(14);
+  run(S, K.day * 3, null, (S) => { hearth(S).inv.berry = 60; });
+  assert.equal(S.lost, null);
+});

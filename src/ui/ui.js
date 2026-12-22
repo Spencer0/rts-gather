@@ -256,7 +256,7 @@ export class UI {
       if (b.status.startsWith('Starved') && b.lack) return { icon: b.lack, cls: 'warn', tip: b.status };
       if (b.status.startsWith('Blocked')) return { text: '📦', cls: 'warn', tip: b.status };
     }
-    if (b.def.kind === 'gather' && b.workers && (b.status.startsWith('No ') || b.status.startsWith('Full'))) return { text: b.status.startsWith('Full') ? '📦' : '∅', cls: 'warn', tip: b.status };
+    if (b.def.kind === 'gather' && b.workers && (b.status.startsWith('No ') || b.status.startsWith('Full') || b.status.startsWith('Scraping'))) return { text: b.status.startsWith('Full') ? '📦' : '∅', cls: 'warn', tip: b.status };
     if (b.b === 'study' && b.workers && b.status.startsWith('Waiting')) return { text: '📜', cls: 'warn', tip: b.status };
     return null;
   }

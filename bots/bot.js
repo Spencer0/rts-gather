@@ -194,7 +194,7 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
         const short = w ? Math.max(0, 1 - tot(g) / Math.max(1, w.n)) : 0;
         v = short > 0 ? w.pri * (0.35 + short) : tot(g) < 30 ? 1 : 0;
         for (const x in b.def.by || {}) if (W[x] && tot(x) < W[x].n) v = Math.max(v, W[x].pri * 0.5);
-        if (nodesLeft(b) === 0) { v = 0; if (!['bloom', 'reeds', 'tree', 'bush'].includes(b.def.node) && rnd() < 0.3) cmd({ type: 'demolish', id: b.id }); }
+        if (nodesLeft(b) === 0) { v *= 0.4; if (!['bloom', 'reeds', 'tree', 'bush'].includes(b.def.node) && rnd() < 0.3 && nodeSite(b.b)) cmd({ type: 'demolish', id: b.id }); }
         if (b.b === 'capcellar' || b.b === 'well') n = b.def.slots;
       } else if (b.def.kind === 'work') {
         // pick the recipe whose output we want most
@@ -267,8 +267,41 @@ export function makeBot(S, profileName = 'competent', seed = 7) {
     for (const o of best[2]) cmd({ type: 'demolish', id: o.id });
     cmd({ type: 'place', b: type, x: best[0], y: best[1] });
   }
+  // the smaller tools a player reaches for once they exist: depots, paths, walls, water and sky
+  function conveniences() {
+    const some = (p) => rnd() < p;
+    const stores = S.buildings.filter(b => b.def.kind === 'store');
+    if (some(0.08) && unlocked(S, BUILDINGS.depot) && have('depot') < 4) {
+      const far = S.buildings.find(b => b.def.kind === 'gather' && !stores.some(s => Math.hypot(s.x - b.x, s.y - b.y) < 9));
+      if (far) return build('depot', far.x, far.y, 6);
+    }
+    if (some(0.05) && S.tech.cisterns && have('cistern') < 2) return tryBuild('cistern', 4);
+    if (some(0.05) && S.tech.balloons && have('balloon') < 2) return tryBuild('balloon', 4);
+    if (some(0.06) && S.tech.roads && have('road') < 30 && tot('stone') > 25) { // wear a street toward a busy hut
+      const huts = S.buildings.filter(b => b.def.kind === 'gather'), h = huts[(rnd() * huts.length) | 0];
+      if (h) for (let k = 2; k < 9; k++) cmd({ type: 'place', b: 'road', x: Math.round(C + (h.x - C) * k / 10), y: Math.round(C + (h.y - C) * k / 10) });
+      return;
+    }
+    if (some(0.04) && S.tech.bridges && have('bridge') < 6) for (let k = 0; k < 400; k++) { const x = (rnd() * N) | 0, y = (rnd() * N) | 0; if (Math.hypot(x - C, y - C) < 30 && cmd({ type: 'place', b: 'bridge', x, y }).ok) return; }
+    const wall = S.tech.greatWall && tot('concrete') > 12 ? 'rampart' : S.tech.sluices && tot('copper') > 4 && some(0.2) ? 'gate' : S.tech.masonry && tot('stone') > 40 ? 'dike' : null;
+    if (wall && some(0.05) && have('dike') + have('rampart') + have('gate') < 40) { // a short run across a low approach
+      const a = rnd() * Math.PI * 2;
+      for (let k = -3; k <= 3; k++) cmd({ type: 'place', b: wall, x: Math.round(C + Math.cos(a) * 13 - Math.sin(a) * k), y: Math.round(C + Math.sin(a) * 13 + Math.cos(a) * k) });
+      return;
+    }
+    if (some(0.05) && S.secrets.ashLines && have('ashline') < 20 && tot('ash') > 30) { const a = rnd() * Math.PI * 2; for (let k = -3; k <= 3; k++) cmd({ type: 'place', b: 'ashline', x: Math.round(C + Math.cos(a) * 11 - Math.sin(a) * k), y: Math.round(C + Math.sin(a) * 11 + Math.cos(a) * k) }); return; }
+    if (some(0.05) && S.tech.canals && have('barge') < 3 && tot('stone') > 15) { // dig a short basin and dock on it
+      const hubs = S.buildings.filter(b => b.def.slots), h = hubs[(rnd() * hubs.length) | 0];
+      if (h && !mine('barge').some(o => Math.hypot(o.x - h.x, o.y - h.y) < 12)) {
+        const x = h.x + 3, y = h.y;
+        for (let k = 0; k < 4; k++) cmd({ type: 'place', b: 'canal', x: x + k, y: y + 2 });
+        cmd({ type: 'place', b: 'barge', x, y });
+      }
+    }
+  }
   function construct(W) {
     clearStalled();
+    conveniences();
     if (S.tech.dawnwell && !have('dawnwell')) placeGreat('dawnwell');
     const people = pop(S);
     const mp = P.tight ? 4 : 3;

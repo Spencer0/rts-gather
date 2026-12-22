@@ -305,10 +305,16 @@ function doGather(S, w, hut, dt) {
   const rate = gatherRate(S, hut);
   if (rate <= 0) { hut.status = 'Nothing to gather this season'; w.st = hut.status; walkB(S, w, hut, dt); return; }
   const speed = rate * trait(w, 'gather') * (1 + (w.sk[hut.b] || 0)) * (w.tooled ? 1.5 : 1);
-  if (!def.node) {
+  // A spent deposit is never a dead end: the hut scrapes the dregs, slowly, so nothing can become unmakeable.
+  let dregs = false;
+  if (def.node && t.stage === 0 && S.x.level <= 0.3 && (t.i < 0 || S.map.amt[t.i] <= 0)) {
+    if (S.tick >= (hut.lookAt || 0)) { t.i = findNode(S, w, hut); hut.lookAt = t.i < 0 ? S.tick + 50 : 0; }
+    dregs = t.i < 0 || S.map.amt[t.i] <= 0;
+  }
+  if (!def.node || dregs) {
     if (!walkB(S, w, hut, dt)) { w.st = 'Walking to the ' + def.name; return; }
-    t.p += (dt * speed) / def.t;
-    w.st = 'Working the ' + def.name; hut.status = 'Working'; hut.working = S.tick;
+    t.p += (dt * speed * (dregs ? 0.25 : 1)) / def.t;
+    w.st = 'Working the ' + def.name; hut.status = dregs ? 'Scraping the dregs: the ' + def.node + ' is spent' : 'Working'; hut.working = S.tick;
     if (t.p >= 1) {
       t.p = 0;
       hut.inv[def.out] = (hut.inv[def.out] || 0) + K.yield; bump(S, def.out, K.yield);

@@ -54,7 +54,7 @@ T('sunforge', 'Sunforge', 'flame', 5, ['lighthouses', 'hotKilns', 'bottledSun'],
 // ---------------- GLOW
 T('grottos', 'Cap Grottos', 'glow', 1, [], { plank: 14, stone: 12 }, 'Cap Grotto: farm glowcaps.');
 T('capStew', 'Cap Cookery', 'glow', 2, ['grottos'], { glowcap: 12, plank: 10 }, 'Porridge, preserves and ink from glowcaps.');
-T('sporelore', 'Spore Lore', 'glow', 2, ['grottos', 'composting'], { glowcap: 14, compost: 6 }, 'Sporery: breed spawn.');
+T('sporelore', 'Spore Lore', 'glow', 2, ['grottos', 'composting'], { glowcap: 14, rot: 6 }, 'Sporery: breed spawn.');
 T('mothsilk', 'Mothsilk', 'glow', 2, ['grottos'], { glowcap: 10, cloth: 6 }, 'Mothery: silk.');
 T('mothLures', 'Moth Lures', 'glow', 2, ['apiary'], { plank: 16, candle: 6 }, 'Lures pull mothblight off your stores.');
 T('glowjelly', 'Glowjelly', 'glow', 2, ['sporelore'], { brick: 10, glowcap: 12 }, 'Jelly Vat: cold, living light.');
@@ -111,7 +111,7 @@ T('tinkers', "The Tinkers' Creed", 'gear', 3, ['springs'], { gear: 16, spring: 8
 T('orrery', 'Great Orrery', 'gear', 5, ['springs', 'copperTools'], { gear: 36, spring: 16, ink: 16 }, 'CAPSTONE: one engine drives the whole valley.', { capstone: true });
 // ---------------- SKY
 T('weathervane', 'Weathervanes', 'sky', 1, [], { plank: 8, timber: 10 }, 'Forecast reaches further and lies less.');
-T('wayfinding', 'Wayfinding', 'sky', 1, [], { plank: 10, reed: 10 }, 'Scouts walk faster and see wider.');
+T('wayfinding', 'Wayfinding', 'sky', 1, [], { plank: 10, preserve: 4 }, 'Scouts walk faster and see wider.');
 T('papermaking', 'Papermaking', 'sky', 1, [], { plank: 16, reed: 14 }, 'Paper Mill.');
 T('inkmaking', 'Inkmaking', 'sky', 2, ['papermaking', 'charring'], { paper: 8, charcoal: 8 }, 'Inkworks.');
 T('kites', 'Signal Kites', 'sky', 2, ['weaving'], { cloth: 6, rope: 8 }, 'Kite Post lifts the shroud.');

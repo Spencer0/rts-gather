@@ -216,7 +216,7 @@ export function dawn(S) {
   S.secrets.singingStonesActive = nearStones;
   S.secrets.warmSlagActive = S.buildings.some(b => (b.inv.slag || 0) >= 30);
   // day-cycle bookkeeping
-  S.heart = Math.min(100, S.heart + 30);
+  S.heart = Math.min(100, S.heart + 8);
   S.history.push({ day: S.day, pop: people.length, goods: Math.round(Object.values(S.x.total).reduce((a, b) => a + b, 0)), tech: Object.keys(S.tech).length, lamps: S.buildings.filter(b => b.def.light && b.done).length, mood: Math.round(avg) });
   S.deaths = S.deaths.filter(d => S.day - d <= 3);
 }

@@ -138,12 +138,19 @@ function environment(S, dt) {
   if (S.tick % 50 === 3) for (const b of S.buildings) if (b.done) reveal(S, b.x + b.def.size / 2, b.y + b.def.size / 2, b.def.reveal ? b.def.reveal : b.def.light ? b.def.light.r + 4 : 5);
   // the Hearth
   const h = S.buildings[0];
-  if (h.drowned) {
+  // Siege: the Hearth's own glow keeps its stones dry, but once the night closes in all around, it starves.
+  // Lamps or walls further out break the ring.
+  let ringed = 0;
+  for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; if (G[idx((h.x + 1.5 + Math.cos(a) * 9) | 0, (h.y + 1.5 + Math.sin(a) * 9) | 0)]) ringed++; }
+  const depth = S.x.level - S.map.height[idx(h.x + 1, h.y + 1)];
+  S.x.siege = h.drowned ? 1 : Math.max(0, ringed / 40 - 0.5) * 2 * Math.max(0, Math.min(1, (depth - 1) / 2.5));
+  if (S.x.siege > 0.04) {
     const was = S.heart;
-    S.heart -= K.heartDrain * dt * S.opts.pressure;
+    if (!h.drowned) log(S, 'warn', 'The night has ringed the Hearth. Light the ground further out, or wall it.', 2, [h.x + 1.5, h.y + 1.5], 'siege');
+    S.heart -= K.heartDrain * dt * S.opts.pressure * (h.drowned ? 1 : 0.6 * S.x.siege);
     if (was > 75 && S.heart <= 75) log(S, 'warn', 'The Hearth hisses. The night is at its stones.', 3);
     if (was > 40 && S.heart <= 40) log(S, 'warn', 'The Hearth is guttering! Flare it, or light the ground around it.', 3);
-  } else if (!(S.x.level > 0.5)) S.heart = Math.min(100, S.heart + dt * 0.3);
+  } else if (!(S.x.level > 0.5)) S.heart = Math.min(100, S.heart + dt * 0.12);
   // drowned stores spoil
   for (const b of S.buildings) if (b.drowned && b.def.kind === 'store') for (const g in b.inv) if (g !== 'stone' && g !== 'water') b.inv[g] = Math.max(0, b.inv[g] * (1 - 0.004 * dt));
   // rain fills cisterns, soot hangs in the air

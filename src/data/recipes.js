@@ -36,6 +36,7 @@ r('cakeMash', 'bakehouse', { mash: 3, wax: 0.5 }, { cake: 3 }, 9, 'waxBread');
 r('preserve', 'larder', { berry: 4, charcoal: 1 }, { preserve: 3 }, 10);
 r('preserveCap', 'larder', { glowcap: 3, ash: 1 }, { preserve: 2 }, 10, 'capStew');
 r('mead', 'brewhouse', { honey: 1, water: 2 }, { mead: 2 }, 12);
+r('meadNectar', 'brewhouse', { nectar: 4, water: 2 }, { mead: 1 }, 10);
 r('meadBerry', 'brewhouse', { berry: 4, water: 1 }, { mead: 1, rot: 1 }, 14, 'hedgeWine');
 r('honey', 'press', { nectar: 3 }, { honey: 1, wax: 0.5 }, 9);
 // oil
@@ -51,6 +52,7 @@ r('gearSlag', 'gearshop', { slag: 3, charcoal: 1 }, { gear: 1 }, 13, 'slagCastin
 r('tool', 'toolsmith', { plank: 1, stone: 2 }, { tool: 1 }, 12);
 r('toolCu', 'toolsmith', { plank: 1, copper: 1 }, { tool: 3 }, 12, 'copperTools');
 r('spring', 'coilery', { wire: 2, tool: 0.5 }, { spring: 1 }, 14);
+r('rewind', 'coilery', { cogheart: 1, wire: 1 }, { spring: 3 }, 12, 'tinkers');
 // ash chain
 r('lye', 'leachery', { ash: 2, water: 2 }, { lye: 1 }, 8);
 r('soap', 'soapery', { lye: 1, oil: 1 }, { soap: 2 }, 10);
