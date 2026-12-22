@@ -257,8 +257,21 @@ export class UI {
       if (b.status.startsWith('Blocked')) return { text: '📦', cls: 'warn', tip: b.status };
     }
     if (b.def.kind === 'gather' && b.workers && (b.status.startsWith('No ') || b.status.startsWith('Full') || b.status.startsWith('Scraping'))) return { text: b.status.startsWith('Full') ? '📦' : '∅', cls: 'warn', tip: b.status };
+    const stuck = this.cantStudy(b);
+    if (stuck) return { icon: stuck.first, cls: 'warn', tip: stuck.text };
     if (b.b === 'study' && b.workers && b.status.startsWith('Waiting')) return { text: '📜', cls: 'warn', tip: b.status };
     return null;
+  }
+  // the Study or Dawnwell is short of something the stores cannot cover: say what, and where to get it
+  cantStudy(b) {
+    const S = this.S, rite = b.b === 'dawnwell';
+    const what = rite ? STAGES[S.dawn.stage] : b.b === 'study' && S.research && TECHS[S.research];
+    if (!what) return null;
+    const have = rite ? S.dawn.have : S.rstore[S.research] || {}, scale = rite ? K.stageCost : K.researchCost;
+    const short = Object.entries(what.cost).map(([g, n]) => [g, Math.ceil(n * scale - (have[g] || 0) - 1e-6)]).filter(([g, n]) => n > 0 && (S.x.total[g] || 0) < n);
+    if (!short.length) return null;
+    const head = 'Can\'t ' + (rite ? 'perform ' : 'study ') + what.name + ': need ' + short.map(([g, n]) => n + ' ' + NAME(g)).join(', ');
+    return { first: short[0][0], head, text: [head, ...short.map(([g]) => NAME(g) + ': ' + this.howToGet(g))].join('\n') };
   }
   updateBadges() {
     const S = this.S, R = this.app.renderer;
@@ -422,6 +435,8 @@ export class UI {
     if (d.kind === 'gather' && b.done) out.push(el('p', {}, 'Yields ', img(d.out), ' ' + NAME(d.out), ' · pace ×' + gatherRate(S, b).toFixed(1)));
     if (d.light?.fuel && b.done) out.push(el('p', {}, 'Burns ', d.light.fuel === 'fuel' ? 'any fuel' : [img(d.light.fuel), ' ' + NAME(d.light.fuel)], ': ' + d.light.per + ' a night. Drawn from stores at dusk.'));
     if (b.b === 'chandlery') out.push(el('div', { class: 'row' }, el('button', { class: S.policy.dip ? 'on' : '', onclick: () => this.cmd({ type: 'dip', on: !S.policy.dip }) }, S.policy.dip ? 'Dipping new Wicks: on' : 'Dipping new Wicks: off'), el('span', {}, 'each costs ', amount('wax', S.tech.lampmothers ? 3 : 4), ' ', amount('reed', 2), ' and a free bed')));
+    const stuck = b.done && this.cantStudy(b);
+    if (stuck) out.push(el('p', { class: 'short' }, el('b', {}, stuck.head)), ...stuck.text.split('\n').slice(1).map(l => el('p', { class: 'how' }, l)));
     if (b.b === 'study' && b.done) {
       const t = S.research && TECHS[S.research];
       out.push(t ? el('div', {}, el('b', {}, 'Studying: ' + t.name), el('div', { class: 'row' }, el('div', { class: 'meter' }, el('i', { style: `width:${Math.min(100, (S.rprog[t.id] || 0) * 100)}%` }))), el('div', { class: 'row' }, Object.entries(t.cost).map(([g, n]) => el('span', {}, img(g), Math.floor(S.rstore[t.id]?.[g] || 0) + '/' + n)))) : el('p', {}, 'No question is being studied.'), el('button', { onclick: () => this.toggleTech(true) }, 'Open the Study (T)'));

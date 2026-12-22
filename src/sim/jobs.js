@@ -449,11 +449,14 @@ function dip(S, b, amount) {
   }
   return true;
 }
+// "4 Preserves, 6 Reed": everything still missing, not just the first thing
+const needList = (cost, have, scale) => Object.entries(cost).map(([g, n]) => [g, Math.ceil(n * scale - (have[g] || 0) - 1e-6)]).filter(([, n]) => n > 0).map(([g, n]) => n + ' ' + GOODS[g].name).join(', ');
 function study(S, w, b, dt) {
   const id = S.research;
   if (!id) { w.st = b.status = 'Waiting for a question to study'; return; }
   const t = S.x.techs[id], have = S.rstore[id] || {};
-  for (const g in t.cost) if ((have[g] || 0) < Math.ceil(t.cost[g] * K.researchCost) - 1e-6) { w.st = b.status = 'Waiting for ' + GOODS[g].name.toLowerCase(); return; }
+  const short = needList(t.cost, have, K.researchCost);
+  if (short) { w.st = b.status = 'Can\'t study ' + t.name + ': need ' + short; return; }
   S.rprog[id] = (S.rprog[id] || 0) + (dt * trait(w, 'study') * (1 + (w.sk.study || 0))) / (t.work * K.researchWork);
   learn(w, 'study'); b.working = S.tick;
   w.st = b.status = 'Studying ' + t.name;
@@ -465,7 +468,8 @@ function study(S, w, b, dt) {
 function rite(S, w, b, dt) {
   if (S.dawn.stage >= 4) return;
   const s = STAGES[S.dawn.stage];
-  for (const g in s.cost) if ((S.dawn.have[g] || 0) < Math.ceil(s.cost[g] * K.stageCost) - 1e-6) { w.st = b.status = 'The rite waits for ' + GOODS[g].name.toLowerCase(); return; }
+  const short = needList(s.cost, S.dawn.have, K.stageCost);
+  if (short) { w.st = b.status = 'Can\'t perform ' + s.name + ': need ' + short; return; }
   let haste = 1;
   if ((S.x.total.cogheart || 0) >= 1) { haste = 1.5; take(S, 'cogheart', 0.002 * dt); }
   S.dawn.work += dt * haste * trait(w, 'work'); b.working = S.tick;
