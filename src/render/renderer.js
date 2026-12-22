@@ -56,7 +56,7 @@ export class Renderer {
     this.waterP = program(gl, WATER_VS, WATER_FS);
     this.partP = program(gl, PART_VS, PART_FS);
     this.batches = new Map(); this.palKey = null;
-    this.tex = { light: this.makeTex(200, 200, gl.RGBA8, gl.RGBA), shroud: this.makeTex(N, N, gl.R8, gl.RED), gloam: this.makeTex(N, N, gl.R8, gl.RED), detail: this.detailTexture() };
+    this.tex = { light: this.makeTex(200, 200, gl.RGBA8, gl.RGBA), shroud: this.makeTex(N, N, gl.R8, gl.RED), gloam: this.makeTex(N, N, gl.R8, gl.RED), wear: this.makeTex(N, N, gl.R8, gl.RED), detail: this.detailTexture() };
     // shadow target
     this.shadowSize = 1536;
     this.shadowTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
@@ -246,6 +246,9 @@ export class Renderer {
       const ss = this.shroudSmooth, o = this.shroudBytes ||= new Uint8Array(N * N);
       for (let i = 0; i < N * N; i++) { ss[i] += (S.shroud[i] - ss[i]) * (this.firstFrame ? 1 : 0.35); o[i] = ss[i] * 255; }
       this.upload(this.tex.shroud, o);
+      const wb = this.wearBytes ||= new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) wb[i] = Math.min(255, (S.wear[i] - 8) * 4) | 0, S.wear[i] <= 8 && (wb[i] = 0);
+      this.upload(this.tex.wear, wb);
     }
   }
 
@@ -369,7 +372,7 @@ export class Renderer {
     const danger = Math.max(0, Math.min(1, (60 - S.heart) / 50)) * (0.6 + 0.4 * Math.sin(this.time * 4)) + Math.max(0, S.despair - 60) / 100;
     const P = this.lit, u = P.u;
     gl.useProgram(P.p);
-    const binds = [[u.uLight, this.tex.light.t], [u.uShroud, this.tex.shroud.t], [u.uGloam, this.tex.gloam.t], [u.uDetail, this.tex.detail.t], [u.uShadow, this.shadowTex]];
+    const binds = [[u.uLight, this.tex.light.t], [u.uShroud, this.tex.shroud.t], [u.uGloam, this.tex.gloam.t], [u.uDetail, this.tex.detail.t], [u.uShadow, this.shadowTex], [u.uWear, this.tex.wear.t]];
     binds.forEach(([loc, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); if (loc) gl.uniform1i(loc, i); });
     gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniformMatrix4fv(u.uShadowVP, false, svp);
     gl.uniform1f(u.uTime, this.time); gl.uniform1f(u.uWind, this.windAmt);

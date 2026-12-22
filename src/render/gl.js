@@ -40,7 +40,7 @@ export const LIT_FS = `
 in vec3 vW; in vec3 vN; in vec3 vCol; in vec3 vEst; in vec3 vTint; in vec4 vFx; in vec4 vS; in float vLocalY;
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGroundCol, uFogCol, uEye, uSeasonTint, uFoliage, uGrade;
 uniform float uNight, uFogNear, uFogFar, uTime, uSnow, uLevelY, uTerrain, uShadowOn, uWet, uDanger;
-uniform sampler2D uLight, uShroud, uGloam, uDetail; uniform sampler2DShadow uShadow;
+uniform sampler2D uLight, uShroud, uGloam, uDetail, uWear; uniform sampler2DShadow uShadow;
 out vec4 outColor;
 float shadow() {
   if (uShadowOn < 0.5) return 1.0;
@@ -59,6 +59,7 @@ void main() {
   if (uTerrain > 0.5) {
     base = mix(vCol, vCol * uSeasonTint, vEst.z);
     float d = texture(uDetail, vW.xz * 0.085).r; float d2 = texture(uDetail, vW.zx * 0.021 + 0.37).r;
+    base = mix(base, vec3(0.55, 0.42, 0.29), texture(uWear, vW.xz / 100.0).r * 0.7);
     base *= 0.74 + d * 0.34 + d2 * 0.2;
   } else if (vEst.y > 0.0) base *= uFoliage;
   float snow = uSnow * smoothstep(0.55, 0.9, n.y) * (1.0 - vEst.x);

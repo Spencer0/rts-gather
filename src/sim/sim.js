@@ -109,6 +109,8 @@ export function step(S) {
   for (let i = 0; i < S.wicks.length; i++) updateWick(S, S.wicks[i], dt, idle);
   if (S.tick % 3 === 0 && idle.length) dispatch(S, idle);
   if (S.tick % 5 === 2) network(S, dt * 5);
+  // the ground remembers: feet wear paths in
+  if (S.tick % 5 === 4) for (const w of S.wicks) if (w.task && !w.auto) { const i = idx(Math.max(0, Math.min(N - 1, w.x | 0)), Math.max(0, Math.min(N - 1, w.y | 0))); if (w.task.k !== 'sleep' && !S.occ[i] && S.wear[i] < 255) S.wear[i]++; }
   power(S, dt);
   if (S.tick % 5 === 3) environment(S, dt * 5);
 }

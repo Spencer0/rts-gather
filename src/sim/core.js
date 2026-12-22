@@ -30,6 +30,7 @@ export function newGame(seed = 1, opts = {}) {
   S.map = generate(S, seed);
   S.shroud = new Array(N * N).fill(1);
   S.touched = new Array(N * N).fill(0);
+  S.wear = new Array(N * N).fill(0);
   attach(S);
   const c = N / 2;
   const h = addBuilding(S, 'hearth', c - 1, c - 1, true);
@@ -377,6 +378,7 @@ export function serialize(S) { return JSON.stringify(S); }
 export function deserialize(str) {
   const S = JSON.parse(str);
   if (S.v !== 1) throw new Error('This save is from a different version');
+  S.wear ||= new Array(N * N).fill(0);
   attach(S);
   return S;
 }
