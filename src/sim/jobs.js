@@ -432,7 +432,8 @@ function doGather(S, w, hut, dt) {
     if (t.p >= 1) {
       t.p = 0; t.stage = 2;
       let got = harvest(S, t.i, K.yield);
-      if (S.tech.coppice && def.node === 'tree') S.map.amt[t.i] += got / 2;
+      // only a tree with real wood left is spared, or crumbs would last forever
+      if (S.tech.coppice && def.node === 'tree' && S.map.amt[t.i] >= 1) S.map.amt[t.i] += got / 2;
       if (hut.b === 'capcellar' && S.tech.nightCaps) got += 1;
       if (hut.b === 'mine' && S.tech.deepVeins) got += 1;
       w.carry = { g: def.out, n: got };

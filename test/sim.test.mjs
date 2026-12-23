@@ -173,3 +173,16 @@ test('a lost art needs its waystone first', () => {
   S.found.oldLamp = 1;
   assert.equal(command(S, { type: 'research', tech: 'handLamps' }).ok, true);
 });
+
+test('coppiced trees still run out', () => {
+  const S = newGame(7); S.tech.coppice = true;
+  const h = S.buildings[0];
+  let at = -1;
+  for (let i = 0; i < 10000 && at < 0; i++) if (S.map.node[i] === 1 && Math.hypot((i % 100) - h.x, ((i / 100) | 0) - h.y) < 14) at = i;
+  const hut = addBuilding(S, 'woodcot', (at % 100) - 2, ((at / 100) | 0), true);
+  command(S, { type: 'want', id: hut.id, n: 3 });
+  for (let i = 0; i < 10000; i++) if (S.map.node[i] === 1 && i !== at) { S.map.node[i] = 0; S.map.amt[i] = 0; }
+  S.map.amt[at] = 8;
+  run(S, 200);
+  assert.ok(S.map.node[at] !== 1 || S.map.amt[at] <= 0 || S.map.amt[at] >= 1, 'no endless crumbs: ' + S.map.amt[at]);
+});
