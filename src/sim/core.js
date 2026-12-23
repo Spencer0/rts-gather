@@ -36,6 +36,7 @@ export function newGame(seed = 1, opts = {}) {
   const h = addBuilding(S, 'hearth', c - 1, c - 1, true);
   h.inv = { berry: 24, timber: 10 };
   for (let i = 0; i < 4; i++) addWick(S, c - 1 + i, c + 2.5);
+  assignHomes(S);
   reveal(S, c, c, 13);
   for (let y = c - 9; y <= c + 9; y++) for (let x = c - 9; x <= c + 9; x++) S.touched[idx(x, y)] = 0;
   log(S, 'story', 'The sun set a little lower today. Nobody has said anything.', 0);
@@ -81,11 +82,35 @@ export function addWick(S, x, y, automaton = false) {
   let name = pick(S, NAMES), n = 2;
   while (used.has(name)) name = pick(S, NAMES) + (n > 3 ? ' ' + n : ''), n++;
   const t1 = pick(S, TRAIT_IDS); let t2 = pick(S, TRAIT_IDS);
-  const w = { id: S.nextId++, name: automaton ? 'Cog ' + name : name, tr: automaton ? ['deft'] : t1 === t2 ? [t1] : [t1, t2], x, y, flame: 100, morale: 65, hungry: 0, job: 0, task: null, carry: null, st: 'Looking around', sk: {}, sick: 0, auto: automaton, born: S.day, stuck: 0 };
+  const w = { id: S.nextId++, name: automaton ? 'Cog ' + name : name, tr: automaton ? ['deft'] : t1 === t2 ? [t1] : [t1, t2], x, y, flame: 100, morale: 65, hungry: 0, job: 0, task: null, carry: null, st: 'Looking around', sk: {}, sick: 0, auto: automaton, born: S.day, visited: S.day - 1, fresh: 0, dark: 0, stuck: 0 };
   S.wicks.push(w);
   return w;
 }
 export const trait = (w, k, d = 1) => { let v = d; for (const t of w.tr) if (TRAITS[t][k] !== undefined) v = k === 'carry' ? v + TRAITS[t][k] : v * TRAITS[t][k]; return v; };
+
+// Every Wick with a bed gets one home: the free bed nearest to where they work.
+export function assignHomes(S) {
+  const beds = new Map(S.buildings.filter(b => b.done && b.def.housing).map(b => [b, b.def.housing]));
+  const hearth = S.buildings[0];
+  for (const w of S.wicks) {
+    if (w.auto) continue;
+    const at = (w.job && S.x.byId.get(w.job)) || hearth;
+    let best = null, bv = 1e9;
+    for (const [b, n] of beds) { if (!n) continue; // a real house always beats a cot beside the Hearth
+      const d = Math.hypot(b.x - at.x, b.y - at.y) + (b === hearth ? 1000 : 0); if (d < bv) bv = d, best = b; }
+    w.home = best ? best.id : 0;
+    if (best) beds.set(best, beds.get(best) - 1);
+  }
+}
+
+// How briskly a Wick moves and works: fresh wax from home helps, a wick left untrimmed drags.
+export function pace(S, w) {
+  if (w.auto) return 1;
+  let p = 1;
+  if (S.day - (w.visited ?? S.day) > 1) p *= 0.75;
+  if ((w.fresh || 0) >= S.day) p *= 1.15;
+  return p;
+}
 
 export function log(S, type, msg, sev = 1, at = null, key = null) {
   if (key && S.flags['ev_' + key] === S.day) return;
@@ -170,6 +195,7 @@ export function reveal(S, cx, cy, r) {
 // would this lesson be open once everything in `planned` has been learned?
 function ready(S, id, planned) {
   const t = TECHS[id], has = (k) => S.tech[k] || planned.includes(k);
+  if (t.relic && !S.found[t.relic]) return false;
   if (t.anyCap && new Set([...Object.keys(S.tech), ...planned].filter(k => TECHS[k]?.capstone)).size < t.anyCap) return false;
   return t.req.every(has);
 }
@@ -183,6 +209,7 @@ export function techAvailable(S, id) {
   const t = TECHS[id];
   if (!t || S.tech[id]) return false;
   if (t.excl && S.excl[t.excl]) return false;
+  if (t.relic && !S.found[t.relic]) return false;
   if (t.anyCap && Object.keys(S.tech).filter(k => TECHS[k].capstone).length < t.anyCap) return false;
   return t.req.every(r => S.tech[r]);
 }
@@ -277,6 +304,14 @@ export function command(S, c) {
       for (const q of [S.research, ...S.rqueue]) if (q && q !== c.tech && ready(S, q, kept)) kept.push(q);
       S.research = kept.shift() || null; S.rqueue = kept; return { ok: true };
     }
+    case 'reorder': {
+      const list = [S.research, ...S.rqueue].filter(Boolean), i = list.indexOf(c.tech), j = i + Math.sign(c.dir);
+      if (i < 0 || j < 0 || j >= list.length) return no('');
+      [list[i], list[j]] = [list[j], list[i]];
+      // a lesson can never come before what it depends on
+      for (let k = 0; k < list.length; k++) if (!ready(S, list[k], list.slice(0, k))) return no('It needs what comes before it');
+      S.research = list.shift(); S.rqueue = list; return { ok: true };
+    }
     case 'research': {
       const t = TECHS[c.tech];
       if (!t) return no('Unknown');
@@ -292,6 +327,7 @@ export function command(S, c) {
       S.research = c.tech; return { ok: true };
     }
     case 'gather': {
+      if (S.x.gloam[c.i]) return no('The night is there');
       const n = S.map.node[c.i];
       if (!n || S.map.amt[c.i] <= 0) return no('Nothing to gather');
       if (S.shroud[c.i]) return no('Unexplored');
@@ -313,12 +349,14 @@ export function command(S, c) {
     case 'move': {
       const w = S.wicks.find(v => v.id === c.wick);
       if (!w) return no('');
+      if (S.x.gloam[c.i] && !w.auto) return no('The night is there');
       w.job = 0; w.task = { k: 'move', i: c.i, wait: 4 };
       return { ok: true };
     }
     case 'explore': {
       const p = S.map.pois.find(p => p.id === c.poi);
       if (!p || p.found) return no('Nothing more there');
+      if (S.x.gloam[p.i]) return no('The night lies over it. Go by day, or light the way.');
       let w = c.wick ? S.wicks.find(v => v.id === c.wick) : null;
       if (!w) w = nearestFree(S, p.i, true);
       if (!w) return no('No Wick can be spared');

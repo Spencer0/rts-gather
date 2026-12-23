@@ -3,7 +3,7 @@ import { GOODS, GOOD_IDS } from '../data/goods.js';
 import { N, T, NODE, idx } from './map.js';
 import { K } from './tuning.js';
 import { rand } from './rng.js';
-import { tideLevel, season, pop, housing, take, burn, totals, log, turning, trait, count, center, reveal, addWick, sum } from './core.js';
+import { tideLevel, season, pop, housing, take, burn, totals, log, turning, trait, count, center, reveal, addWick, sum, assignHomes } from './core.js';
 import { TRAITS } from '../data/world.js';
 
 export const lightRadius = (S, b) => {
@@ -51,6 +51,7 @@ export function wallHeight(S, b) {
   let h = b.def.wall === 0.9 ? 0.9 : b.def.wall === 3 ? 4.5 : 2.2;
   if (S.x.bastion) h += 1.2;
   if (S.perks.wallWise) h += 0.4;
+  if (S.tech.twinWalls) h += 1;
   return h;
 }
 
@@ -127,9 +128,8 @@ export function dawn(S) {
   totals(S);
   const people = S.wicks.filter(w => !w.auto);
   // homes
-  const homes = [];
-  for (const b of S.buildings) if (b.done && b.def.housing) for (let i = 0; i < b.def.housing; i++) homes.push(b.id);
-  people.forEach((w, i) => w.home = homes[i] || 0);
+  assignHomes(S);
+  const homes = S.buildings.reduce((a, b) => a + (b.done && b.def.housing || 0), 0);
   // meals: variety matters
   const foods = GOOD_IDS.filter(g => GOODS[g].food);
   const eaten = new Set();
@@ -158,7 +158,7 @@ export function dawn(S) {
   const cold = S.dir.active?.kind === 'cold' && S.dir.active.until >= S.day;
   let froze = false;
   if (season(S) === 3 || cold) {
-    let need = people.length * 0.28 * (cold ? 2.2 : 1) * (S.tech.warmth ? 0.5 : 1);
+    let need = people.length * 0.28 * (cold ? 2.2 : 1) * (S.tech.warmth ? 0.5 : 1) * (S.tech.warmHomes ? 0.5 : 1);
     if (S.secrets.warmSlag && S.buildings.some(b => (b.inv.slag || 0) >= 30)) need *= 0.3;
     if (burn(S, need) > need * 0.25) { froze = true; for (const w of people) w.flame -= 12; log(S, 'warn', 'The homes are cold. Fuel has run out.', 2, null, 'cold'); }
   }
@@ -174,7 +174,7 @@ export function dawn(S) {
     }
   }
   // spirit
-  const houses = homes.length;
+  const houses = homes;
   let avg = 0;
   people.forEach((w, i) => {
     let t = 52 + Math.min(4, eaten.size) * 6 + (hasMead ? 9 * trait(w, 'cheer') : 0) + (eaten.has('cake') ? 6 * trait(w, 'cheer') : 0);

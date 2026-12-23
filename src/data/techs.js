@@ -132,5 +132,22 @@ T('skyhook', 'Skyhook', 'sky', 5, ['balloons', 'lenscraft'], { sail: 14, gas: 14
 // ---------------- the last lesson
 T('dawnwell', 'The Dawnwell', 'sky', 5, [], { paper: 40, ink: 20, lens: 8, concrete: 20 }, 'Give the sun a way home.', { anyCap: 2 });
 
+// ---------------- LOST ARTS: each can only be studied once its waystone has been found out in the valley
+const L = (id, name, branch, tier, from, cost, desc) => T(id, name, branch, tier, [], cost, desc, { relic: from });
+L('handLamps', 'Hand Lanterns', 'flame', 1, 'oldLamp', { plank: 12, reed: 10 }, 'Each Wick carries a lantern: four times as long to get clear when the night touches them.');
+L('oldRoads', 'The Old Roads', 'gear', 1, 'milestone', { stone: 16, timber: 10 }, 'Paths your Wicks have worn in become fast roads.');
+L('coppice', 'Coppicing', 'gear', 2, 'cutterCamp', { plank: 14, stone: 8 }, 'Woodcutters take only half of each tree, so woods last twice as long.');
+L('rootsong', 'Rootsong', 'hearth', 2, 'hollowOak', { rot: 8, timber: 20 }, 'Berry Gardens grow half again as fast.');
+L('slings', 'Rope Slings', 'gear', 2, 'snare', { reed: 20, plank: 10 }, 'Every Wick carries three more.');
+L('duskBell', 'The Dusk Bell', 'sky', 2, 'sinkBell', { plank: 16, stone: 16 }, 'Wicks feel the night coming from much further off, and run faster.');
+L('nightCaps', 'Night-Fed Caps', 'glow', 2, 'bogGarden', { glowcap: 12, rot: 8 }, 'Cap Cellars bring up one more with every harvest.');
+L('relighting', 'Relighting', 'flame', 3, 'peatMan', { candle: 12, cloth: 6 }, 'Once a day, a Wick the night would take wakes at the Hearth instead.');
+L('rotTallow', 'Rot Tallow', 'glow', 2, 'fenWitch', { rot: 12, plank: 8 }, 'Chandlery: render wax from rot, with no berries at all.');
+L('brightWax', 'Bright Wax', 'hearth', 2, 'stillPool', { wax: 8, water: 8 }, 'A waxing at home lasts two days.');
+L('deepVeins', 'Deep Veins', 'stone', 2, 'oreSeam', { plank: 20, stone: 20 }, 'Mines bring up one more with every haul.');
+L('twinWalls', 'Walls of the Twin Town', 'stone', 2, 'mirage', { stone: 30, plank: 12 }, 'Every wall holds back one level more of night.');
+L('farSight', 'Far Sight', 'sky', 2, 'eyrie', { plank: 14, reed: 14 }, 'Wicks and buildings see half again as far.');
+L('warmHomes', 'Banked Hearths', 'hearth', 2, 'slagHill', { stone: 18, timber: 18 }, 'Homes need half the fuel to get through a winter.');
+
 export const TECH_IDS = Object.keys(TECHS);
 export const EXCL_NAMES = { light: 'Doctrine of Light', creed: 'Creed of the Town', ground: 'Creed of the Ground', carry: 'Way of Carrying', power: 'Source of Drive' };

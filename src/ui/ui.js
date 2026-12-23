@@ -1,3 +1,6 @@
+import { el } from './dom.js';
+import { TreeUI } from './tree.js';
+export { el };
 // The interface arrives because the player caused it to. Nothing here changes the game except through command().
 import { GOODS, GOOD_IDS } from '../data/goods.js';
 import { BUILDINGS } from '../data/buildings.js';
@@ -13,12 +16,6 @@ import { palette } from '../render/models.js';
 import { goodIcon, buildingIcon } from './icons.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-export const el = (tag, attrs = {}, ...kids) => {
-  const e = document.createElement(tag);
-  for (const k in attrs) { if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else if (k === 'html') e.innerHTML = attrs[k]; else if (attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k]); }
-  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
-  return e;
-};
 const img = (g) => el('img', { src: goodIcon(g), alt: GOODS[g].name, class: 'mini' });
 const amount = (g, n) => el('span', {}, img(g), String(n));
 const NAME = (g) => GOODS[g].name;
@@ -38,7 +35,7 @@ export class UI {
     for (const [label, v, tip] of [['❚❚', 0, 'Pause (Space). Planning while paused is fine.'], ['▶', 1, 'Normal speed'], ['▶▶', 2, 'Double speed'], ['▶▶▶', 4, 'Four times speed']]) this.speed.append(el('button', { 'data-v': v, title: tip, onclick: () => this.app.setSpeed(v) }, label));
     this.bar = this.add(el('div', { id: 'bar' }));
     const bb = (id, label, key, fn) => { const b = el('button', { class: 'hidden', title: label + ' (' + key + ')', onclick: fn }, label); this.bar.append(b); this[id] = b; };
-    bb('bBuild', '⚒ Build', 'B', () => this.toggleBuild()); bb('bTech', '✦ Study', 'T', () => this.toggleTech()); bb('bLedger', '≡ Ledger', 'L', () => this.openLedger()); bb('bTide', '≈ Tide line', 'V', () => { this.app.showTide = !this.app.showTide; this.bTide.classList.toggle('on', this.app.showTide); });
+    bb('bBuild', '⚒ Build', 'B', () => this.toggleBuild()); bb('bTech', '✦ Study', 'T', () => this.toggleTech()); bb('bLedger', '❧ Town Book', 'L', () => this.openBook()); bb('bTide', '≈ Tide line', 'V', () => { this.app.showTide = !this.app.showTide; this.bTide.classList.toggle('on', this.app.showTide); });
     this.build = this.add(el('div', { id: 'build', class: 'card hidden' }));
     this.panel = this.add(el('div', { id: 'panel', class: 'card hidden' }));
     this.toasts = this.add(el('div', { id: 'toasts' }));
@@ -125,9 +122,9 @@ export class UI {
     if (S.day >= 3 || Object.keys(S.found).length || S.map.pois.some(q => !S.shroud[q.i])) { if (this.reveal('mini', this.mini)) this.toasts.classList.add('up'); }
     const starved = S.buildings.some(b => b.status.startsWith('Starved'));
     if (starved) this.hint('starved', 'A workshop is starved. Click it to trace what it lacks, and where that comes from.');
-    if ((starved && S.day >= 2) || S.day >= 5) this.reveal('ledger', this.bLedger);
+    if (S.day >= 2 || S.wicks.length > 4) this.reveal('ledger', this.bLedger);
     if (S.tech.surveying || S.buildings.some(b => b.drowned)) { if (this.reveal('tide', this.bTide)) this.hint('tide', 'The Tide line shows where tonight\'s night will reach.'); }
-    if (S.map.pois.some(q => !q.found && !S.shroud[q.i])) this.hint('poi', 'Something old lies out there. Click it to send a Wick.');
+    if (S.map.pois.some(q => !q.found && !S.shroud[q.i])) this.hint('poi', 'A waystone glows out there. Click it to send a Wick: some hold lost arts your Study can learn.');
     if (S.wicks.some(w => w.st.startsWith('Fleeing'))) this.hint('flee', 'Wicks in the dark gutter. Put light where they work.');
 
     this.updateResources(dep);
@@ -393,7 +390,7 @@ export class UI {
     } else if (s.type === 'wicks') {
       const ws = S.wicks.filter(w => s.ids.has(w.id));
       if (!ws.length) return this.select(null);
-      sig = JSON.stringify(ws.map(w => [w.id, w.st, w.flame | 0, w.morale | 0, w.job]));
+      sig = JSON.stringify(ws.map(w => [w.id, w.st, w.flame | 0, w.morale | 0, w.job, w.home, w.visited, w.fresh]));
       content = () => this.wickPanel(ws);
     } else if (s.type === 'node') {
       const n = S.map.node[s.i];
@@ -403,7 +400,8 @@ export class UI {
     } else if (s.type === 'poi') {
       const p = S.map.pois.find(p => p.id === s.id), d = DISC[s.id];
       sig = 'p' + s.id + p.found;
-      content = () => p.found ? [this.title(d.name), el('p', {}, d.text)] : [this.title('Something old'), el('p', {}, 'A shape nobody has looked at closely. Sending someone takes them off their work, and night is night out there.'), el('div', { class: 'row' }, el('button', { onclick: () => this.cmd({ type: 'explore', poi: s.id }) }, 'Send a Wick'))];
+      const arts = TECH_IDS.filter(t => TECHS[t].relic === s.id);
+      content = () => p.found ? [this.title(d.name), el('p', {}, d.text), arts.length ? el('p', {}, '✦ Lost art: ' + arts.map(t => TECHS[t].name).join(', ')) : null] : [this.title('A waystone'), el('p', {}, 'Something old, still faintly lit. ' + (arts.length ? 'It holds a lost art: a lesson your Study cannot find any other way.' : 'There may be stores, or a secret.') + ' Sending someone takes them off their work, and night is night out there.'), el('div', { class: 'row' }, el('button', { onclick: () => this.cmd({ type: 'explore', poi: s.id }) }, 'Send a Wick'))];
     }
     if (sig === this.panelSig) return;
     if (P.matches(':active')) return;
@@ -445,6 +443,10 @@ export class UI {
       const st = STAGES[S.dawn.stage];
       if (st) out.push(el('div', {}, el('b', {}, 'Rite ' + (S.dawn.stage + 1) + ' of 4: ' + st.name), el('p', {}, st.blurb), el('div', { class: 'row' }, Object.entries(st.cost).map(([g, n]) => el('span', { 'data-tip': NAME(g) }, img(g), Math.floor(S.dawn.have[g] || 0) + '/' + n))), el('div', { class: 'row' }, el('div', { class: 'meter' }, el('i', { style: `width:${(S.dawn.work / st.work) * 100}%` }))), el('p', {}, 'The night rises higher with every rite.')));
     }
+    if (d.housing && b.done) {
+      const here = S.wicks.filter(w => w.home === b.id);
+      out.push(el('p', {}, here.length ? 'Lives here (' + here.length + '/' + d.housing + '):' : 'Nobody has moved in yet. Beds are shared out at dawn, nearest to work.'), el('div', { class: 'row' }, here.map(w => el('button', { class: 'link', onclick: () => this.app.selectWicks([w.id]) }, w.name + (w.visited === S.day ? ' ✓' : '')))), el('p', { class: 'how' }, 'Each day a candle walks home to be rewicked (✓ done today). Build homes near work: the walk is time lost. Wax in store gives a fresh coat: 15% faster.'));
+    }
     if (d.kind === 'store' && b.done) out.push(el('p', {}, 'Stored ' + Math.floor(sum(b.inv)) + ' / ' + d.cap));
     const stock = Object.entries(b.inv).filter(([, n]) => n >= 1);
     if (stock.length) out.push(el('div', { class: 'row' }, stock.map(([g, n]) => el('span', { 'data-tip': NAME(g) }, img(g), String(Math.floor(n))))));
@@ -457,7 +459,9 @@ export class UI {
     const w = ws[0], job = w.job && S.x.byId.get(w.job);
     const meter = (label, v, max = 100) => el('div', { class: 'row' }, label, el('div', { class: 'meter' }, el('i', { style: `width:${Math.max(0, Math.min(100, (v / max) * 100))}%` })));
     return [this.title(w.name), el('p', {}, el('i', {}, w.tr.map(t => TRAITS[t].name + ' — ' + TRAITS[t].desc).join('; '))), el('div', { class: 'status' + (w.flame < 30 ? ' bad' : '') }, w.st), meter('Flame', w.flame, S.perks.flameCap ? 130 : 100), meter('Spirit', w.morale),
-      el('p', {}, job ? 'Works at the ' + job.def.name : 'A free hand: carries and builds.'), el('p', {}, w.sick > 0 ? 'Fevered with the pox.' : w.hungry ? 'Missed breakfast ×' + w.hungry : 'Fed.'), el('p', {}, 'Dipped on day ' + w.born + '.'),
+      el('p', {}, job ? 'Works at the ' + job.def.name : 'A free hand: carries and builds.'), el('p', {}, w.sick > 0 ? 'Fevered with the pox.' : w.hungry ? 'Missed breakfast ×' + w.hungry : 'Fed.'), el('p', {}, 'Dipped on day ' + w.born + ', ' + (S.day - w.born + 1) + ' days old.'),
+      w.auto ? null : el('p', {}, 'Home: ' + this.candle(w).home + ' · Wick: ' + this.candle(w).wick + (this.candle(w).wick === 'Ragged' ? ' (slow until it gets home)' : '')),
+      el('button', { onclick: () => this.openBook('candles') }, 'All candles'),
       job ? el('button', { onclick: () => this.cmd({ type: 'want', id: job.id, n: job.want - 1 }) }, 'Free from this job') : null];
   }
 
@@ -468,76 +472,6 @@ export class UI {
     if (open) this.openTech(); else this.closeTech();
   }
   closeTech() { this.tech?.remove(); this.tech = null; this.techOpen = false; }
-  openTech() {
-    this.closeTech(); this.doneHint('study');
-    this.techOpen = true;
-    const branches = Object.keys(BRANCHES), pos = {}, rows = {};
-    const NW = 148, NH = 46, COLW = 186;
-    // lay out by dependency depth so lines flow left to right
-    const depth = {};
-    const dp = (id) => depth[id] ?? (depth[id] = Math.max(TECHS[id].tier - 1, ...TECHS[id].req.map(r => dp(r) + 1), 0));
-    TECH_IDS.forEach(dp);
-    depth.dawnwell = Math.max(...Object.values(depth)) + 1;
-    let y = 30;
-    const lanes = [];
-    for (const br of branches) {
-      const ids = TECH_IDS.filter(i => TECHS[i].branch === br).sort((a, b) => depth[a] - depth[b] || TECHS[a].tier - TECHS[b].tier);
-      const used = {};
-      for (const id of ids) { const c = depth[id]; used[c] = (used[c] || 0); pos[id] = [20 + c * COLW, y + 22 + used[c] * (NH + 8)]; used[c]++; }
-      const h = Math.max(1, ...Object.values(used)) * (NH + 8) + 32;
-      lanes.push([br, y]); y += h;
-    }
-    const width = 40 + (depth.dawnwell + 1) * COLW, height = y + 40;
-    const canvas = el('div', { class: 'canvas', style: `width:${width}px;height:${height}px` });
-    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', width); svg.setAttribute('height', height);
-    for (const id of TECH_IDS) for (const r of TECHS[id].req) {
-      const a = pos[r], b = pos[id], path = document.createElementNS(NS, 'path');
-      const x0 = a[0] + NW, y0 = a[1] + NH / 2, x1 = b[0], y1 = b[1] + NH / 2, mx = (x0 + x1) / 2;
-      path.setAttribute('d', `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`);
-      path.setAttribute('fill', 'none'); path.setAttribute('stroke', BRANCHES[TECHS[id].branch].color); path.setAttribute('stroke-width', '2.5'); path.setAttribute('opacity', TECHS[r].branch === TECHS[id].branch ? '.45' : '.12'); // cross-branch links stay faint until asked about path.dataset.from = r; path.dataset.to = id;
-      svg.append(path);
-    }
-    canvas.append(svg);
-    for (const [br, ly] of lanes) canvas.append(el('div', { class: 'lane serif', style: `top:${ly - 6}px;color:${BRANCHES[br].color}` }, BRANCHES[br].name + ' — ' + BRANCHES[br].blurb));
-    this.nodes = {};
-    for (const id of TECH_IDS) {
-      const t = TECHS[id];
-      const n = el('button', { class: 'node', style: `left:${pos[id][0]}px;top:${pos[id][1]}px`, onclick: () => this.pickTech(id), onpointerenter: () => this.techInfo(id) });
-      n.style.position = 'absolute';
-      this.nodes[id] = n; canvas.append(n);
-    }
-    const scroll = el('div', { class: 'scroll' }, canvas);
-    let drag = null;
-    scroll.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = [e.clientX + scroll.scrollLeft, e.clientY + scroll.scrollTop]; scroll.setPointerCapture(e.pointerId); });
-    scroll.addEventListener('pointermove', (e) => { if (drag) { scroll.scrollLeft = drag[0] - e.clientX; scroll.scrollTop = drag[1] - e.clientY; } });
-    scroll.addEventListener('pointerup', () => (drag = null));
-    this.techSide = el('div', { id: 'techinfo', class: 'card' });
-    this.techHead = el('span');
-    this.tech = el('div', { id: 'tech' }, el('header', {}, el('h2', {}, 'The Study'), this.techHead, el('button', { onclick: () => this.closeTech() }, 'Close (T)')), scroll, this.techSide);
-    this.root.append(this.tech);
-    this.refreshTech();
-    this.techInfo(this.S.research || TECH_IDS.find(i => techAvailable(this.S, i)) || 'dawnwell');
-    const focus = pos[this.S.research || TECH_IDS.find(i => techAvailable(this.S, i))];
-    if (focus) { scroll.scrollLeft = focus[0] - 300; scroll.scrollTop = focus[1] - 200; }
-    this.app.audio.play('note');
-  }
-  // names are known one step ahead; beyond that there are only shapes and rumours
-  known(id) { const t = TECHS[id], S = this.S; return S.tech[id] || t.capstone || id === 'dawnwell' || t.req.every(r => S.tech[r] || TECHS[r].req.every(q => S.tech[q])); }
-  refreshTech() {
-    const S = this.S;
-    for (const id of TECH_IDS) {
-      const t = TECHS[id], n = this.nodes[id];
-      const excl = t.excl && S.excl[t.excl] && !S.tech[id];
-      const state = S.tech[id] ? 'done' : excl ? 'excl' : S.research === id ? 'cur' : techAvailable(S, id) ? 'avail' : this.known(id) ? 'locked' : 'unknown';
-      const q = S.rqueue.indexOf(id);
-      n.className = 'node ' + state + (t.capstone ? ' capstone' : '') + (q >= 0 ? ' queued' : '');
-      n.textContent = state === 'unknown' ? '? ? ?' : (t.excl ? '⑂ ' : t.capstone ? '★ ' : '') + t.name + (S.research === id ? ' ' + Math.round((S.rprog[id] || 0) * 100) + '%' : '');
-      if (S.research === id || q >= 0) n.append(el('span', { class: 'qn' }, String(S.research === id ? 1 : q + 2)));
-    }
-    this.techHead.textContent = Object.keys(S.tech).length + ' of ' + TECH_IDS.length + ' learned';
-    if (this.techSel) this.techInfo(this.techSel);
-  }
   howToGet(g) {
     const S = this.S, lesson = (id) => id && !S.tech[id] ? ' (first learn ' + TECHS[id].name + ')' : '';
     const hut = Object.values(BUILDINGS).find(b => b.out === g);
@@ -548,46 +482,6 @@ export class UI {
     const b = BUILDINGS[r.b];
     return 'make at the ' + b.name + ' from ' + Object.keys(r.in).map(NAME).join(' + ') + lesson(!b.tech || S.tech[b.tech] ? r.tech : b.tech);
   }
-  unlocksOf(id) {
-    const out = [...Object.values(BUILDINGS).filter(b => b.tech === id).map(b => 'Builds: ' + b.name), ...Object.values(RECIPES).filter(r => r.tech === id).map(r => BUILDINGS[r.b].name + ': ' + Object.keys(r.in).map(NAME).join(' + ') + ' → ' + Object.keys(r.out).map(NAME).join(' + '))];
-    return out;
-  }
-  techInfo(id) {
-    this.techSel = id;
-    for (const p of this.tech.querySelectorAll('path')) p.classList.toggle('lit', p.dataset.to === id || p.dataset.from === id);
-    const S = this.S, t = TECHS[id], P = this.techSide;
-    const sig = id + (S.tech[id] ? 1 : 0) + S.research + S.rqueue.join() + Object.keys(S.tech).length + Object.entries(t.cost).map(([g]) => S.x.total[g] | 0).join();
-    if (sig === P.dataset.sig) return;
-    P.dataset.sig = sig; P.textContent = '';
-    if (!this.known(id)) { P.append(el('h3', {}, 'A rumour'), el('p', {}, 'Something further along the ' + BRANCHES[t.branch].name + ' road. Learn what leads to it.')); return; }
-    P.append(el('h3', {}, t.name), el('p', {}, t.desc));
-    if (t.excl) P.append(el('p', { class: S.excl[t.excl] && !S.tech[id] ? 'short' : '' }, '⑂ ' + EXCL_NAMES[t.excl] + ': choosing this closes ' + TECH_IDS.filter(o => o !== id && TECHS[o].excl === t.excl).map(o => TECHS[o].name).join(', ') + ' for this town.'));
-    for (const u of this.unlocksOf(id)) P.append(el('p', {}, u));
-    if (!S.tech[id]) {
-      P.append(el('div', { class: 'row' }, 'Needs', Object.entries(t.cost).map(([g, n]) => el('span', { class: (S.x.total[g] || 0) + (S.rstore[id]?.[g] || 0) < n ? 'short' : '', 'data-tip': NAME(g) }, img(g), String(n)))));
-      // say where each short good comes from, and which lesson is in the way
-      for (const [g, n] of Object.entries(t.cost)) if ((S.x.total[g] || 0) + (S.rstore[id]?.[g] || 0) < n) P.append(el('p', { class: 'how' }, NAME(g) + ': ' + this.howToGet(g)));
-      const missing = t.req.filter(r => !S.tech[r]);
-      if (missing.length) P.append(el('p', {}, 'First: ' + missing.map(r => TECHS[r].name).join(', ')));
-      if (t.anyCap) P.append(el('p', {}, 'And the knowledge of any two capstones (★).'));
-      const planned = S.research === id || S.rqueue.includes(id);
-      P.append(el('div', { class: 'row' },
-        S.research === id ? el('button', { onclick: () => this.pickTech(id) }, 'Stop studying') : S.rqueue.includes(id) ? el('button', { onclick: () => this.pickTech(id) }, 'Remove from queue') : el('button', { disabled: !queueable(S, id), onclick: () => this.pickTech(id) }, S.research ? 'Add to queue' : 'Study this'),
-        S.research && S.research !== id ? el('button', { disabled: !techAvailable(S, id), onclick: () => this.pickTech(id, true) }, 'Study now') : null));
-      if (!planned) P.append(el('p', {}, 'Numbers on the tree show the order of study.'));
-    } else P.append(el('p', {}, '✓ Learned'));
-  }
-  // a click queues (or unqueues); only "Study now" interrupts
-  pickTech(id, now) {
-    const S = this.S, t = TECHS[id];
-    if (!now && (S.rqueue.includes(id) || S.research === id)) { this.cmd({ type: 'unqueue', tech: id }); this.refreshTech(); return; }
-    if (S.research === id) return;
-    if (!(now ? techAvailable(S, id) : queueable(S, id))) { this.app.audio.play('deny'); this.techInfo(id); return; }
-    if (t.excl && !this.shown['excl' + id]) { this.shown['excl' + id] = true; this.techInfo(id); this.hintBox.classList.add('hidden'); this.app.audio.play('forecast'); this.techSide.append(el('p', { class: 'short' }, 'This choice cannot be undone. Click again to commit.')); this.techSide.dataset.sig = 'confirm'; this.techSel = null; return; }
-    this.cmd({ type: 'research', tech: id, queue: !now, keep: now });
-    this.refreshTech();
-  }
-
   // ---------------------------------------------------------------- modals
   modal(content, o = {}) {
     this.closeModal();
@@ -597,7 +491,16 @@ export class UI {
     return m;
   }
   closeModal() { this.modalEl?.remove(); this.modalEl = null; this.app.onModalClosed?.(); }
+  openBook(tab = this.bookTab || 'ledger') {
+    this.bookTab = tab;
+    if (tab === 'candles') return this.openCandles();
+    this.openLedger();
+  }
+  bookTabs(on) {
+    return el('div', { class: 'row booktabs' }, [['ledger', 'Ledger'], ['candles', 'Candlytics']].map(([k, label]) => el('button', { class: k === on ? 'on' : '', 'data-book': k, onclick: () => this.openBook(k) }, label)));
+  }
   openLedger(focus) {
+    this.bookTab = 'ledger';
     const S = this.S;
     const rows = GOOD_IDS.filter(g => S.stats.produced[g] || S.x.total[g] > 0).map(g => {
       const r = this.rates(g), c = el('canvas', { width: 90, height: 18 }), x = c.getContext('2d'), mx = Math.max(1, ...r.series);
@@ -607,8 +510,31 @@ export class UI {
     const h = S.history;
     const chart = el('canvas', { width: 600, height: 120 });
     this.chart(chart, h);
-    this.modal([el('h2', {}, 'The Ledger'), h.length > 3 ? chart : null, el('div', { id: 'ledger' }, el('table', {}, el('tr', {}, ['Good', 'Stock', 'Made/min', 'Change/min', 'Trend', 'From'].map(t => el('th', {}, t))), rows)), el('button', { onclick: () => this.closeModal() }, 'Close (L)')], { id: 'ledgerModal' });
+    this.modal([el('h2', {}, 'The Town Book'), this.bookTabs('ledger'), h.length > 3 ? chart : null, el('div', { id: 'ledger' }, el('table', {}, el('tr', {}, ['Good', 'Stock', 'Made/min', 'Change/min', 'Trend', 'From'].map(t => el('th', {}, t))), rows)), el('button', { onclick: () => this.closeModal() }, 'Close (L)')], { id: 'ledgerModal' });
     if (focus) this.modalEl.querySelector('tr[style*="ffd77a"]')?.scrollIntoView({ block: 'center' });
+  }
+  // everything there is to know about one candle
+  candle(w) {
+    const S = this.S, job = w.job && S.x.byId.get(w.job), home = w.home && S.x.byId.get(w.home);
+    const ragged = !w.auto && S.day - (w.visited ?? S.day) > 1, fresh = !w.auto && (w.fresh || 0) >= S.day;
+    return {
+      id: w.id, name: w.name, job: job ? job.def.name : 'Free hand', age: S.day - w.born + 1, traits: w.tr.map(t => TRAITS[t].name).join(', '),
+      flame: Math.round(w.flame), spirit: Math.round(w.morale), home: w.auto ? '—' : home ? home.def.name : 'No bed',
+      wick: w.auto ? '—' : ragged ? 'Ragged' : fresh ? 'Fresh wax' : 'Trimmed', doing: w.st,
+    };
+  }
+  openCandles() {
+    const S = this.S;
+    const cols = [['name', 'Name'], ['job', 'Job'], ['age', 'Age (days)'], ['traits', 'Traits'], ['flame', 'Flame'], ['spirit', 'Spirit'], ['home', 'Home'], ['wick', 'Wick'], ['doing', 'Doing now']];
+    const [key, dir] = this.candleSort || ['name', 1];
+    const list = S.wicks.map(w => this.candle(w)).sort((a, b) => dir * (typeof a[key] === 'number' ? a[key] - b[key] : String(a[key]).localeCompare(String(b[key]))) || a.id - b.id);
+    const n = (f) => list.filter(f).length;
+    const summary = `${list.length} candles · ${n(c => c.job === 'Free hand')} free hands · ${n(c => c.wick === 'Fresh wax')} freshly waxed · ${n(c => c.wick === 'Ragged')} ragged · ${n(c => c.home === 'No bed')} without a bed`;
+    const go = (id) => { const w = S.wicks.find(v => v.id === id); this.closeModal(); if (!w) return; this.app.selectWicks([id]); this.app.renderer.camera.goal.x = w.x; this.app.renderer.camera.goal.z = w.y; };
+    this.modal([el('h2', {}, 'The Town Book'), this.bookTabs('candles'), el('p', {}, summary), el('div', { id: 'candles' }, el('table', {},
+      el('tr', {}, cols.map(([k, label]) => el('th', {}, el('button', { class: 'link' + (k === key ? ' on' : ''), 'data-sort': k, onclick: () => { this.candleSort = [k, k === key ? -dir : 1]; this.openCandles(); } }, label + (k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''))))),
+      list.map(c => el('tr', { class: 'candle', onclick: () => go(c.id), title: 'Go to ' + c.name }, cols.map(([k]) => el('td', { class: (k === 'flame' && c.flame < 30) || (k === 'spirit' && c.spirit < 30) || c[k] === 'Ragged' || c[k] === 'No bed' ? 'short' : '' }, String(c[k]))))))),
+      el('button', { onclick: () => this.closeModal() }, 'Close (L)')], { id: 'ledgerModal' });
   }
   chart(c, h) {
     const g = c.getContext('2d'), W = c.width, H = c.height;
@@ -630,7 +556,7 @@ export class UI {
   openDiscovery(id) {
     if (this.modalEl || this.techOpen) return;
     const d = DISC[id];
-    this.modal([el('h2', {}, d.name), el('p', {}, el('i', {}, d.text)), d.reward.goods ? el('p', {}, 'Recovered: ', Object.entries(d.reward.goods).map(([g, n]) => el('span', {}, img(g), n + ' ' + NAME(g) + '  '))) : null, d.reward.tech ? el('p', {}, 'Learned: ' + TECHS[d.reward.tech].name + (this.S.tech[d.reward.tech] ? '' : ' (but your town walks another path)')) : null, d.secret ? el('p', {}, 'You feel the world is a little different than you thought.') : null, el('button', { onclick: () => this.closeModal() }, 'Onward')]);
+    this.modal([el('h2', {}, d.name), el('p', {}, el('i', {}, d.text)), d.reward.goods ? el('p', {}, 'Recovered: ', Object.entries(d.reward.goods).map(([g, n]) => el('span', {}, img(g), n + ' ' + NAME(g) + '  '))) : null, d.reward.tech ? el('p', {}, 'Learned: ' + TECHS[d.reward.tech].name + (this.S.tech[d.reward.tech] ? '' : ' (but your town walks another path)')) : null, TECH_IDS.filter(t => TECHS[t].relic === id).map(t => el('p', {}, el('b', {}, '✦ Lost art uncovered: ' + TECHS[t].name + '. '), TECHS[t].desc, ' ', el('button', { onclick: () => { this.closeModal(); this.shown.tech ? (this.openTech(TECHS[t].branch), this.techInfo(t)) : null; } }, 'See it in the Study'))), d.secret ? el('p', {}, 'You feel the world is a little different than you thought.') : null, el('button', { onclick: () => this.closeModal() }, 'Onward')]);
   }
   openCodex() {
     const S = this.S;
@@ -649,3 +575,6 @@ export class UI {
     }
   }
 }
+
+UI.prototype.recipes = RECIPES;
+Object.assign(UI.prototype, TreeUI);

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newGame, deserialize, serialize, step, command, K } from '../src/sim/sim.js';
 import { makeBot } from '../bots/bot.js';
-import { addBuilding, totals, queueable } from '../src/sim/core.js';
+import { addBuilding, totals, queueable, pace } from '../src/sim/core.js';
+import { computeLight, computeGloam } from '../src/sim/night.js';
 import { TECHS } from '../src/data/techs.js';
 
 const run = (S, seconds, bot, each) => { for (let i = 0; i < seconds / K.dt && !S.lost && !S.won; i++) { step(S); if (bot && i % 5 === 0) bot(); each?.(S, i); } return S; };
@@ -131,4 +132,44 @@ test('a posted wick fetches ingredients when nobody is free', () => {
   h.inv.berry = 30;
   for (let i = 0; i < 600; i++) step(S);
   assert.ok((totals(S).wax || 0) > 0 || (shop.inv.wax || 0) > 0, 'wax was made');
+});
+
+const flood = (S) => { S.x.level = 9; computeLight(S); computeGloam(S); };
+const darkTile = (S) => { for (let i = 0; i < 10000; i++) if (S.x.gloam[i] && S.x.paths.cost[i]) return i; throw new Error('no dark'); };
+
+test('a wick the night touches goes out; a lantern buys time', () => {
+  for (const [lantern, survives] of [[false, false], [true, true]]) {
+    const S = newGame(5); if (lantern) S.tech.handLamps = true;
+    S.day = 12; S.t = 11 * K.day + 240; S.tick = Math.round(S.t / K.dt);
+    for (let i = 0; i < 25; i++) step(S);
+    const at = darkTile(S), w = S.wicks[0];
+    w.x = (at % 100) + 0.5; w.y = ((at / 100) | 0) + 0.5;
+    S.x.paths.rebuild(); S.x.paths.cost.fill(0); // nowhere to run
+    const name = w.name;
+    for (let i = 0; i < 20; i++) { w.x = (at % 100) + 0.5; w.y = ((at / 100) | 0) + 0.5; step(S); }
+    assert.equal(S.wicks.some(v => v.name === name), survives, 'lantern ' + lantern);
+  }
+});
+
+test('wicks run from a rising night and nobody walks into it', () => {
+  const S = newGame(5);
+  S.day = 12; S.t = 11 * K.day + 100; S.tick = Math.round(S.t / K.dt);
+  run(S, 200);
+  assert.equal(S.wicks.length, 4, 'idle wicks by a lit Hearth all survive a night');
+});
+
+test('every wick with a bed goes home once a day, and homeless ones drag', () => {
+  const S = newGame(6);
+  run(S, 300);
+  assert.ok(S.wicks.every(w => w.home && w.visited === 1), 'all four were rewicked on day one, got ' + S.wicks.map(w => w.visited));
+  S.day = 5; assert.ok(pace(S, { visited: 2, fresh: 0, tr: [] }) < 1);
+  assert.ok(pace(S, { visited: 5, fresh: 5, tr: [] }) > 1);
+});
+
+test('a lost art needs its waystone first', () => {
+  const S = newGame(6);
+  assert.equal(queueable(S, 'handLamps'), false);
+  assert.equal(command(S, { type: 'research', tech: 'handLamps' }).ok, false);
+  S.found.oldLamp = 1;
+  assert.equal(command(S, { type: 'research', tech: 'handLamps' }).ok, true);
 });

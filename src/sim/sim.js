@@ -122,22 +122,30 @@ function environment(S, dt) {
   const infirm = S.buildings.find(b => b.b === 'infirmary' && b.done && b.workers && !b.drowned);
   for (const w of S.wicks) {
     const i = idx(Math.max(0, Math.min(N - 1, w.x | 0)), Math.max(0, Math.min(N - 1, w.y | 0)));
-    if (G[i] && !w.auto) {
-      const stilts = S.tech.stilts && S.occ[i] && S.x.level - S.map.height[i] < 1.8;
-      let drain = K.gloamDrain * (S.tech.glowblood ? 0.4 : 1) * (w.tr.includes('owlish') ? 0.5 : 1);
-      if (!stilts) { w.flame -= drain * dt; w.morale = Math.max(0, w.morale - dt * 0.6); }
-    } else if (!w.hungry && w.sick <= 0) w.flame = Math.min(S.perks.flameCap ? 130 : 100, w.flame + dt * (w.task?.k === 'sleep' ? 0.5 : 0.12));
+    if (G[i] && !w.auto && !(S.tech.stilts && S.occ[i] && S.x.level - S.map.height[i] < 1.8)) {
+      // the night puts candles out: a moment's guttering, then gone
+      w.dark = (w.dark || 0) + dt;
+      w.flame = Math.max(1, w.flame - 8 * dt); w.morale = Math.max(0, w.morale - dt * 0.6);
+      const grace = K.nightGrace * (S.tech.handLamps ? 4 : 1) * (w.tr.includes('owlish') ? 2 : 1) * (S.tech.glowblood ? 2 : 1);
+      if (w.dark > grace) {
+        if (S.tech.relighting && S.flags.relit !== S.day) {
+          S.flags.relit = S.day; w.dark = 0; w.task = null; w.carry = null; w.scared = 0;
+          w.x = S.buildings[0].x + 1.5; w.y = S.buildings[0].y + 3.5;
+          log(S, 'good', w.name + ' was relit at the Hearth.', 2, [w.x, w.y]);
+        } else dead.push(w);
+      }
+    } else if ((w.dark = 0) || !w.hungry && w.sick <= 0) w.flame = Math.min(S.perks.flameCap ? 130 : 100, w.flame + dt * (w.task?.k === 'sleep' ? 0.5 : 0.12));
     if (w.sick > 0) {
       w.sick -= dt; if (w.flame > 9 || w.hungry) w.flame -= dt * 0.35;
       if (infirm && (S.x.total.tincture || 0) >= 0.5) { take(S, 'tincture', 0.5); w.sick = 0; w.flame += 20; }
     }
     if (w.flame <= 0) dead.push(w);
     // sight
-    if (S.tick % 10 === 3) reveal(S, w.x, w.y, S.tech.wayfinding ? 7.5 : 6);
+    if (S.tick % 10 === 3) reveal(S, w.x, w.y, (S.tech.wayfinding ? 7.5 : 6) * (S.tech.farSight ? 1.5 : 1));
     if (w.task?.k === 'sleep' && G[i] === 0) w.flame = Math.min(100, w.flame);
   }
-  for (const w of dead) { S.flags.lastDeath = S.day; removeWick(S, w, w.sick > 0 ? 'guttered with the pox' : w.hungry > 1 ? 'starved down to nothing' : G[idx(w.x | 0, w.y | 0)] ? 'went out in the night' : season(S) === 3 ? 'froze in the dark of winter' : 'guttered out'); }
-  if (S.tick % 50 === 3) for (const b of S.buildings) if (b.done) reveal(S, b.x + b.def.size / 2, b.y + b.def.size / 2, b.def.reveal ? b.def.reveal : b.def.light ? b.def.light.r + 4 : 5);
+  for (const w of dead) { S.flags.lastDeath = S.day; removeWick(S, w, w.dark > 0 ? 'was caught by the night and went out' : w.sick > 0 ? 'guttered with the pox' : w.hungry > 1 ? 'starved down to nothing' : G[idx(w.x | 0, w.y | 0)] ? 'went out in the night' : season(S) === 3 ? 'froze in the dark of winter' : 'guttered out'); }
+  if (S.tick % 50 === 3) for (const b of S.buildings) if (b.done) reveal(S, b.x + b.def.size / 2, b.y + b.def.size / 2, (S.tech.farSight ? 1.5 : 1) * (b.def.reveal ? b.def.reveal : b.def.light ? b.def.light.r + 4 : 5));
   // the Hearth
   const h = S.buildings[0];
   // Siege: the Hearth's own glow keeps its stones dry, but once the night closes in all around, it starves.
@@ -179,7 +187,7 @@ function environment(S, dt) {
 
 export const LOSSES = {
   engulfed: { name: 'Engulfed', text: 'The night closed over the Hearth, and the first flame went out.', cause: 'The Gloam stayed on the Hearth too long. Ring it with light or raise walls before the tide line reaches it; the Flare can buy one night.' },
-  snuffed: { name: 'Snuffed Out', text: 'There is nobody left to tend the flame.', cause: 'Every Wick guttered: from hunger, cold, sickness or time in the dark. Keep food ahead of numbers, fuel ahead of winter, and light where they work.' },
+  snuffed: { name: 'Snuffed Out', text: 'There is nobody left to tend the flame.', cause: 'Every Wick guttered: from hunger, cold, sickness or the night. Keep food ahead of numbers, fuel ahead of winter, and light where they work.' },
   despair: { name: 'The Long Walk', text: 'One by one, they chose the dark.', cause: 'Spirits stayed low for too many mornings. Varied food, mead, beds and fewer losses lift them; a festival or a last feast can turn it around.' },
 };
 function end(S, how) {

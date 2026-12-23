@@ -270,6 +270,8 @@ export class Renderer {
       if (!near(x, z)) continue;
       const y = this.ground(x, z), working = b.working > S.tick - 8 && !b.drowned;
       const P = (p) => R() < p * dt * rate;
+      // someone is indoors being rewicked: warm light at the door and a curl of wax-smoke
+      if (b.visit > S.tick - 16) { this.frameHalos.push([x, y + 0.45, z + b.def.size * 0.45, 0.55, [1, 0.72, 0.3], 0.7]); if (P(7)) this.emit(x + (R() - 0.5) * 0.3, y + 1.1, z, { vy: 0.7, life: 1.3, size: 0.09, grow: 0.12, col: [1, 0.86, 0.55], a: 0.6, shape: 3 }); }
       if (b.b === 'hearth' && P(9)) this.emit(x + (R() - 0.5) * 0.7, y + 1.2, z + (R() - 0.5) * 0.7, { vy: 1 + R(), life: 1.2, size: 0.05, col: [1, 0.7, 0.25], add: true, shape: 1 });
       if (b.b === 'hearth' && P(2)) this.emit(x, y + 1.9, z, { vy: 0.5, vx: S.wind * 0.5, life: 3, size: 0.2, grow: 0.3, col: [0.55, 0.5, 0.55], a: 0.25, shape: 3 });
       if (working && ['kiln', 'glasshouse', 'smelter', 'bakehouse', 'gasworks', 'boiler', 'sunforge', 'chandlery', 'cookpot'].includes(b.b) && P(b.def.soot ? 5 : 2)) {
@@ -504,6 +506,7 @@ export class Renderer {
   fillWicks(S, alpha, dt, view) {
     const body = this.batch('w:body', wickBody, 128), flame = this.batch('w:flame', wickFlame, 128), foot = this.batch('w:foot', wickFoot, 256), cog = this.batch('w:cog', cogBody, 32);
     const shadow = view.marks;
+    const rate = Math.min(3, view.speed || 1), P = (n) => Math.random() < n * dt * rate;
     const seen = new Set();
     for (const w of S.wicks) {
       seen.add(w.id);
@@ -525,6 +528,7 @@ export class Renderer {
       let y = this.ground(p.x, p.z);
       const occ = S.occ[k2];
       if (occ?.def.bridge) y += 0.45;
+      if (w.task?.k === 'visit' && w.task.in) continue; // indoors, being rewicked
       const asleep = w.st === 'Asleep';
       const busy = /Working|Harvesting|Building|Making|Gathering|Studying|Raising|Looking|Mending|Dipping/.test(w.st) && p.moving < 0.3;
       const hop = Math.abs(Math.sin(p.walk)) * 0.07 * p.moving;
@@ -532,6 +536,8 @@ export class Renderer {
       const idleT = (this.time * 0.6 + w.id * 1.37) % 7;
       const fidget = !busy && p.moving < 0.2 && idleT < 0.8 ? Math.sin(idleT / 0.8 * Math.PI) : 0;
       const sq = 1 + hop * 0.7 - work * 0.13 - (asleep ? 0.3 : 0) + Math.sin(this.time * 2.4 + w.id) * 0.015 + fidget * 0.12;
+      if (w.dark > 0 && P(14)) this.emit(p.x, y + 0.7, p.z, { vy: 0.6, life: 0.9, size: 0.12, grow: 0.15, col: [0.35, 0.3, 0.45], a: 0.7, shape: 3 });
+      else if (!w.auto && (w.fresh || 0) >= S.day && P(0.6)) this.emit(p.x, y + 0.75, p.z, { vy: 0.4, life: 0.8, size: 0.035, col: [1, 0.9, 0.5], add: true, shape: 1 });
       const pop = Math.min(1, (this.time - p.born) * 2.2);
       const sc = 1.12 * (pop < 1 ? pop * (1.3 - pop * 0.3) : 1);
       const yaw = p.yaw + (fidget ? Math.sin(idleT * 6) * 0.7 * fidget : 0);

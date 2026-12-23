@@ -3,22 +3,85 @@ import { GOODS } from '../data/goods.js';
 import { N, NODE, NODE_GOOD, NODE_NAMES, T, idx, BIOMES } from './map.js';
 import { K, SEASONS } from './tuning.js';
 import { rand } from './rng.js';
-import { trait, center, phase, season, log, turning, sum, totals, take, reveal, grantTech, addWick, pop, housing, DISC, recipesFor } from './core.js';
+import { trait, center, phase, season, log, turning, sum, totals, take, reveal, grantTech, pace, assignHomes, addWick, pop, housing, DISC, recipesFor } from './core.js';
 import { STAGES, BARKS } from '../data/world.js';
 
 const tileOf = (w) => Math.min(N - 1, Math.max(0, w.y | 0)) * N + Math.min(N - 1, Math.max(0, w.x | 0));
 
 // Move toward a footprint (goal tile + size). Returns true on arrival.
+// ---------------------------------------------------------------- fear of the night
+const onStilts = (S, i) => S.tech.stilts && S.occ[i] && S.x.level - S.map.height[i] < 1.8;
+const deadly = (S, i) => S.x.gloam[i] && !onStilts(S, i);
+// is the night on this tile, or about to be? Well-lit ground is safe to stand on.
+export function nearNight(S, i, r = 1) {
+  if (S.x.level <= 0.3) return false;
+  if (S.x.gloam[i]) return !onStilts(S, i);
+  if (S.x.light[i] > 0.12) return false;
+  const x = i % N, y = (i / N) | 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx >= 0 && yy >= 0 && xx < N && yy < N && S.x.gloam[yy * N + xx]) return true;
+  }
+  return false;
+}
+// no path home through the dark: edge toward the brightest dry ground next door
+function scramble(S, w, dt) {
+  const i = tileOf(w), x = i % N, y = (i / N) | 0;
+  let best = -1, bv = -1e9;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if ((!dx && !dy) || xx < 1 || yy < 1 || xx >= N - 1 || yy >= N - 1) continue;
+    const j = yy * N + xx;
+    if (!S.x.paths.cost[j]) continue;
+    const v = (deadly(S, j) ? -10 : 0) + S.x.light[j] * 4 + S.map.height[j];
+    if (v > bv) bv = v, best = j;
+  }
+  if (best < 0) return;
+  const tx = (best % N) + 0.5 - w.x, ty = ((best / N) | 0) + 0.5 - w.y, d = Math.hypot(tx, ty) || 1, step = Math.min(d, K.walk * dt);
+  w.x += (tx / d) * step; w.y += (ty / d) * step;
+}
+function flee(S, w, dt) {
+  const h = S.x.refuge || S.buildings[0];
+  w.st = 'Fleeing the night!';
+  const x = w.x, y = w.y;
+  walkB(S, w, h, dt * (S.tech.duskBell ? 1.9 : S.tech.bells ? 1.7 : 1.35));
+  if (Math.abs(w.x - x) + Math.abs(w.y - y) < 1e-3 && nearNight(S, tileOf(w))) scramble(S, w, dt * 1.3);
+}
+
+// ---------------------------------------------------------------- going home to be rewicked
+const visitDue = (S, w) => {
+  const p = phase(S);
+  return !w.auto && w.home && w.visited !== S.day && p >= 24 + (w.id * 37 % 120) && p < K.duskStart - 6 && S.x.level <= 0.4;
+};
+function visit(S, w, t, dt) {
+  const home = S.x.byId.get(w.home);
+  if (!home || home.drowned || !home.done || (t.p += dt) > 60) { w.task = null; w.visited = S.day; return; }
+  if (!t.in) {
+    w.st = 'Going home to be rewicked';
+    if (walkB(S, w, home, dt)) { t.in = true; t.p = 0; home.visit = S.tick; }
+    return;
+  }
+  w.st = 'At home, being rewicked';
+  if (t.p < 3) return;
+  w.visited = S.day; w.task = null; w.stuck = 0; home.visit = S.tick;
+  w.flame = Math.min(S.perks.flameCap ? 130 : 100, w.flame + 20);
+  w.morale = Math.min(100, w.morale + 2);
+  const wax = S.tech.brightWax ? 0.3 : 0.25;
+  if ((w.fresh || 0) < S.day && (S.x.total.wax || 0) >= wax) { take(S, 'wax', wax); w.fresh = S.day + (S.tech.brightWax ? 1 : 0); }
+}
+
 export function walk(S, w, goal, size, dt) {
   const paths = S.x.paths;
   const f = paths.field(goal, size);
-  let speed = K.walk * trait(w, 'walk') * (w.flame < 30 ? 0.7 : 1) * (w.auto ? 0.9 : 1);
+  let speed = K.walk * trait(w, 'walk') * (w.flame < 30 ? 0.7 : 1) * (w.auto ? 0.9 : 1) * pace(S, w) * (S.tech.oldRoads && S.wear[tileOf(w)] > 30 ? 1.35 : 1);
   let left = speed * dt;
   for (let guard = 0; guard < 4 && left > 0; guard++) {
     const i = tileOf(w);
     if (f[i] === 0) return true;
     const n = paths.next(f, i);
     if (n < 0) { w.stuck += dt; return false; }
+    // nobody walks into the night
+    if (!w.auto && deadly(S, n) && !deadly(S, i)) { w.stuck += dt * 0.25; return false; }
     const tx = (n % N) + 0.5, ty = ((n / N) | 0) + 0.5;
     const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
     const terr = 10 / (paths.cost[n] || 10);
@@ -114,7 +177,7 @@ function holders(S) {
 function findSource(S, to, g, by) {
   let best = null, bv = 1e9;
   for (const s of by ? by[g] || [] : S.buildings) {
-    if (s === to || !s.done || s.drowned || avail(s, g) <= 0.001) continue;
+    if (s === to || !s.done || s.drowned || avail(s, g) <= 0.001 || nearNight(S, idx(s.x, s.y))) continue;
     const d = dist(s, to) - Math.min(6, avail(s, g));
     if (d < bv) bv = d, best = s;
   }
@@ -123,14 +186,14 @@ function findSource(S, to, g, by) {
 function findStore(S, from, g) {
   let best = null, bv = 1e9;
   for (const s of S.buildings) {
-    if (s === from || storeAccepts(s, g) < 1) continue;
+    if (s === from || storeAccepts(s, g) < 1 || nearNight(S, idx(s.x, s.y))) continue;
     const d = dist(s, from) - (s.def.keeps && GOODS[g].spoil ? 20 : 0);
     if (d < bv) bv = d, best = s;
   }
   return best;
 }
 export function carryCap(S, w) {
-  let c = K.carry * (S.tech.carryFrames ? 1.5 : 1) * (S.tech.handcarts ? 1.5 : 1);
+  let c = K.carry * (S.tech.carryFrames ? 1.5 : 1) * (S.tech.handcarts ? 1.5 : 1) + (S.tech.slings ? 3 : 0);
   return trait(w, 'carry', c);
 }
 
@@ -196,6 +259,7 @@ export function dispatch(S, idle) {
     for (const b of builds) {
       if ((busyBuild.get(b.id) || 0) >= b.def.size) continue;
       if (night && !litB(S, b)) continue;
+      if (nearNight(S, idx(b.x, b.y))) continue;
       const v = 40 + b.prio * 25 - Math.hypot(b.x - w.x, b.y - w.y);
       if (v > bv) bv = v, pickB = b;
     }
@@ -291,7 +355,7 @@ function findNode(S, w, hut) {
   const night = S.x.level > 0.3;
   for (let y = Math.max(1, (cy - r) | 0); y < Math.min(N - 1, cy + r); y++) for (let x = Math.max(1, (cx - r) | 0); x < Math.min(N - 1, cx + r); x++) {
     const i = y * N + x;
-    if (S.map.node[i] !== kind || S.map.amt[i] <= 0 || S.x.gloam[i] || S.shroud[i]) continue;
+    if (S.map.node[i] !== kind || S.map.amt[i] <= 0 || S.shroud[i] || nearNight(S, i)) continue;
     if (night && S.x.light[i] <= 0.02) continue;
     const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
     if (d > r) continue;
@@ -322,6 +386,7 @@ export function gatherRate(S, hut) {
   if (hut.b === 'well') m = S.map.height[i] < 2.8 ? 1.4 : 1;
   if (hut.b === 'apiary') m = se === 3 ? 0 : se === 1 ? 1.25 : 1;
   if (hut.b === 'mine' && S.perks.richMines) m = 1.5;
+  if (hut.b === 'garden' && S.tech.rootsong) m *= 1.5;
   if (S.opts.mutators.includes('meagre')) m *= 0.75;
   if (S.dir.active?.kind === 'cold' && S.dir.active.until >= S.day) { if (hut.b === 'garden' || hut.b === 'apiary') m *= 0.2; if (hut.b === 'well') m *= 0.5; }
   return m;
@@ -334,7 +399,7 @@ function doGather(S, w, hut, dt) {
   if (sum(hut.inv) >= 24) { hut.status = 'Full — waiting for haulers'; w.st = 'Waiting: output is full'; walkB(S, w, hut, dt); return; }
   const rate = gatherRate(S, hut);
   if (rate <= 0) { hut.status = 'Nothing to gather this season'; w.st = hut.status; walkB(S, w, hut, dt); return; }
-  const speed = rate * trait(w, 'gather') * (1 + (w.sk[hut.b] || 0)) * (w.tooled ? 1.5 : 1);
+  const speed = rate * pace(S, w) * trait(w, 'gather') * (1 + (w.sk[hut.b] || 0)) * (w.tooled ? 1.5 : 1);
   // A spent deposit is never a dead end: the hut scrapes the dregs, slowly, so nothing can become unmakeable.
   let dregs = false;
   if (def.node && t.stage === 0 && S.x.level <= 0.3 && (t.i < 0 || S.map.amt[t.i] <= 0)) {
@@ -366,7 +431,10 @@ function doGather(S, w, hut, dt) {
     t.p += (dt * speed) / def.t; w.st = 'Harvesting ' + GOODS[def.out].name.toLowerCase(); hut.working = S.tick;
     if (t.p >= 1) {
       t.p = 0; t.stage = 2;
-      const got = harvest(S, t.i, K.yield);
+      let got = harvest(S, t.i, K.yield);
+      if (S.tech.coppice && def.node === 'tree') S.map.amt[t.i] += got / 2;
+      if (hut.b === 'capcellar' && S.tech.nightCaps) got += 1;
+      if (hut.b === 'mine' && S.tech.deepVeins) got += 1;
       w.carry = { g: def.out, n: got };
       S.x.claims.delete(t.i);
       learn(w, hut.b); useTool(S, w);
@@ -393,7 +461,7 @@ function doWork(S, w, b, dt) {
   if (b.b === 'study') { study(S, w, b, dt); return; }
   if (b.b === 'dawnwell') { rite(S, w, b, dt); return; }
   if (b.def.kind !== 'work') { w.st = 'Tending the ' + b.def.name; return; }
-  const speed = trait(w, 'work') * (1 + (w.sk[b.b] || 0)) * (S.x.level > 0.4 && !S.tech.nightShift ? 0.6 : 1);
+  const speed = pace(S, w) * trait(w, 'work') * (1 + (w.sk[b.b] || 0)) * (S.x.level > 0.4 && !S.tech.nightShift ? 0.6 : 1);
   produce(S, b, dt * speed, w);
   w.st = b.status;
 }
@@ -444,6 +512,7 @@ function dip(S, b, amount) {
   if (b.dipProg >= 1) {
     b.dipping = false;
     const w = addWick(S, b.x + 0.5, b.y + b.def.size + 0.5);
+    assignHomes(S);
     S.flags.dipped = true;
     log(S, 'good', w.name + ' was dipped, and has opinions already.', 1, [w.x, w.y]);
   }
@@ -486,21 +555,26 @@ export function updateWick(S, w, dt, idle) {
   let t = w.task;
   const tile = tileOf(w);
   const dark = S.x.level > 0.4;
+  // the night comes first, before any order or errand
+  if (!w.auto && S.x.level > 0.3) {
+    if (nearNight(S, tile, S.tech.duskBell ? 3 : 1)) w.scared = S.t + 4;
+    if (w.scared > S.t) {
+      if (t && t.k !== 'flee') {
+        if (t.k === 'haul' && t.stage === 1) { w.carry = null; }
+        if (t.k === 'explore') log(S, 'warn', w.name + ' turned back from the dark.', 1, [w.x, w.y], 'turnback');
+        abortTask(S, w);
+      }
+      w.task = { k: 'flee' };
+      flee(S, w, dt);
+      return;
+    }
+  }
+  if (t && t.k === 'flee') t = w.task = null;
+  if (t && t.k === 'visit') { visit(S, w, t, dt); return; }
+  if ((!t || t.k === 'work' || t.k === 'sleep' || (t.k === 'gather' && t.stage === 0)) && !w.carry && visitDue(S, w)) { w.task = { k: 'visit', p: 0 }; return; }
   if (t && t.k === 'move') {
     if (walk(S, w, t.i, 1, dt) || w.stuck > 4) { w.st = 'Waiting where you sent them'; if ((t.wait -= dt) <= 0) w.task = null; } else w.st = 'Trundling over';
     return;
-  }
-  // flee rising night
-  if (S.x.gloam[tile] && !w.auto) {
-    const onStilts = S.tech.stilts && S.occ[tile] && S.x.level - S.map.height[tile] < 1.6;
-    if (!onStilts && (!t || t.k !== 'explore')) {
-      if (w.carry === null && t?.k === 'haul' && t.stage === 1) w.carry = { g: t.g, n: t.n };
-      if (t?.k !== 'haul' || t.stage === 0) { if (t) abortTask(S, w); }
-      const h = S.x.refuge || S.buildings[0];
-      w.st = 'Fleeing the night!';
-      walkB(S, w, h, dt * (S.tech.bells ? 1.6 : 1.15));
-      return;
-    }
   }
   if (t && t.k === 'explore') {
     const p = S.map.pois.find(p => p.id === t.poi);
@@ -594,7 +668,7 @@ export function updateWick(S, w, dt, idle) {
     if (b.build >= 1) {
       if (b.done) { b.damage = 0; dec(b.in, 'plank', 2); }
       else {
-        b.done = true; b.in = {}; S.stats.built[b.b] = (S.stats.built[b.b] || 0) + 1;
+        b.done = true; if (b.def.housing) assignHomes(S); b.in = {}; S.stats.built[b.b] = (S.stats.built[b.b] || 0) + 1;
         S.x.lightDirty = true; S.x.netDirty = true; S.x.paths.invalidate();
         if (size > 1 || b.def.capstone) log(S, 'build', b.def.name + ' is finished.', b.def.capstone ? 2 : 0, center(b));
         if (b.def.capstone || b.def.unique) turning(S, 'Raised the ' + b.def.name + '.');
@@ -613,7 +687,9 @@ export function updateWick(S, w, dt, idle) {
 
 export function claim(S, p, w) {
   const d = DISC[p.id];
-  p.found = true; S.found[p.id] = S.day; S.x.paths.invalidate();
+  p.found = true; S.found[p.id] = S.day;
+  const lost = Object.values(S.x.techs || {}).filter(t => t.relic === p.id);
+  for (const t of lost) log(S, 'tech', 'A lost art can now be studied: ' + t.name, 2); S.x.paths.invalidate();
   const rw = d.reward;
   if (rw.goods) for (const g in rw.goods) S.buildings[0].inv[g] = (S.buildings[0].inv[g] || 0) + rw.goods[g];
   if (rw.tech) grantTech(S, rw.tech, 'Discovered');

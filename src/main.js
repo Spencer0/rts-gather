@@ -15,7 +15,7 @@ const store = {
   mem: {},
 };
 const DEFAULT_KEYS = { pause: 'Space', faster: 'KeyF', build: 'KeyB', tech: 'KeyT', ledger: 'KeyL', tide: 'KeyV', codex: 'KeyG', home: 'KeyH', idle: 'Tab', demolish: 'Delete', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', turnL: 'KeyQ', turnR: 'KeyE', undo: 'KeyZ' };
-const KEY_NAMES = { pause: 'Pause', faster: 'Cycle speed', build: 'Build menu', tech: 'Study', ledger: 'Ledger', tide: 'Tide line', codex: 'Codex', home: 'Go to Hearth', idle: 'Next free Wick', demolish: 'Remove building', up: 'Camera up', down: 'Camera down', left: 'Camera left', right: 'Camera right', turnL: 'Turn left', turnR: 'Turn right', undo: 'Undo (with Ctrl)' };
+const KEY_NAMES = { pause: 'Pause', faster: 'Cycle speed', build: 'Build menu', tech: 'Study', ledger: 'Town Book', tide: 'Tide line', codex: 'Codex', home: 'Go to Hearth', idle: 'Next free Wick', demolish: 'Remove building', up: 'Camera up', down: 'Camera down', left: 'Camera left', right: 'Camera right', turnL: 'Turn left', turnR: 'Turn right', undo: 'Undo (with Ctrl)' };
 
 class App {
   constructor() {
@@ -408,7 +408,7 @@ class App {
     else if (is('faster')) this.setSpeed(this.speed >= 4 || !this.speed ? 1 : this.speed * 2);
     else if (is('build')) this.ui.toggleBuild();
     else if (is('tech')) this.ui.toggleTech();
-    else if (is('ledger') && this.ui.shown.ledger) this.ui.openLedger();
+    else if (is('ledger') && this.ui.shown.ledger) this.ui.openBook();
     else if (is('tide') && this.ui.shown.tide) { this.showTide = !this.showTide; this.ui.bTide.classList.toggle('on', this.showTide); }
     else if (is('codex')) this.ui.openCodex();
     else if (is('home')) { const h = this.S.buildings[0]; this.renderer.camera.goal.x = h.x + 1.5; this.renderer.camera.goal.z = h.y + 1.5; }

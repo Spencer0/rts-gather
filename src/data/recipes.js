@@ -26,6 +26,7 @@ r('cloth', 'loom', { reed: 3 }, { cloth: 1 }, 10);
 r('clothSilk', 'loom', { silk: 2 }, { cloth: 2 }, 8, 'silkCord');
 // chandlery
 r('wax', 'chandlery', { berry: 3 }, { wax: 1, rot: 0.5 }, 9);
+r('waxRot', 'chandlery', { rot: 4, water: 2 }, { wax: 1 }, 12, 'rotTallow');
 r('candle', 'chandlery', { wax: 1, rope: 1 }, { candle: 3 }, 8, 'candlecraft');
 r('waxPeat', 'chandlery', { peat: 4 }, { wax: 1, ash: 2 }, 16, 'earthwax', 'mineral wax from peat');
 // food
